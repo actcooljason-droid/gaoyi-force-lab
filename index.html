@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="UTF-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><meta name="theme-color" content="#113d38" /><title>
+    力学实验室 · 相互作用——力</title
+  ><link rel="stylesheet" href="./style.css" />
+  <header>
+    <span class="logo">∑</span><strong>力学实验室</strong
+    ><span class="breadcrumb">高中物理　/　必修第一册</span
+    ><span id="progress"></span>
+  </header>
+  <nav class="mobile">
+    <button data-tab="tree">知识</button><button data-tab="learn">学习</button
+    ><button data-tab="verify">验证</button>
+  </nav>
+  <main data-tab="learn">
+    <aside id="tree"></aside>
+    <article id="learn"></article>
+    <aside id="verify"></aside>
+  </main>
+  <dialog id="reader">
+    <div class="bar">
+      <b id="bookTitle"></b><button id="closeBook">关闭</button>
+    </div>
+    <p id="bookMsg"></p>
+    <label
+      >选择本机教材 PDF
+      <input type="file" id="pdfFile" accept="application/pdf"
+    /></label>
+    <div class="bar">
+      <button id="toggleCrop">展开整页</button
+      ><button id="prevPage">上一页</button
+      ><button id="nextPage">下一页</button>
+    </div>
+    <div id="croppedPages"></div>
+    <canvas id="bookCanvas"></canvas>
+  </dialog>
+  <script type="module" src="./app.mjs"></script>
+</html>
