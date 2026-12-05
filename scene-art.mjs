@@ -1,8 +1,8 @@
 // Common drawing vocabulary. All lesson geometry uses a 500 × 232.5 coordinate system.
 export const c = {
-  ink: "#24483e",
-  muted: "#587166",
-  line: "#9bb3a4",
+  ink: "#253d5c",
+  muted: "#4e627e",
+  line: "#a0b3cd",
   blue: "#2b6683",
   sky: "#afd4df",
   force: "#a44823",
@@ -10,7 +10,7 @@ export const c = {
   wood: "#c29b65",
   darkWood: "#8d6a45",
   green: "#32755e",
-  light: "#d6e2c8",
+  light: "#d4e2f5",
   cream: "#fff8e7",
   red: "#a54c4a",
 };

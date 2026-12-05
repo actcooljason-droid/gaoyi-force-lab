@@ -1,7 +1,8 @@
 import { lessons, groups, sections } from "./course.mjs";
+import { prompts } from "./question-text.mjs";
 import { exercises } from "./exercises.mjs";
 import { slideControls, drawSlide, slideState, pen } from "./lab.mjs";
-import { openBook, openQuestion } from "./reader.mjs";
+import { openBook } from "./reader.mjs";
 
 const $ = (id) => document.getElementById(id);
 const esc = (value) =>
@@ -28,20 +29,25 @@ function save() {
 }
 const records = (store.quiz ??= {}),
   labs = {},
-  questionGroups = [...sections, "复习与提高 A 组", "复习与提高 B 组"];
+  questionGroups = [...sections.map((name, i) => "第 " + (i + 1) + " 节　" + name + " · 练习与应用"), "复习与提高 A 组", "复习与提高 B 组"];
 let lesson,
   scene,
   lab,
   activeQuiz = 0,
   treeMode = "知识树",
-  verifyMode = "即时验证",
   group = 0,
   exercise = null,
   frame = 0,
   running = false,
   epoch = 0;
+// Keep previous attempts for the five prompts replaced when textbook practice moved.
+const replacedPrompts = new Set(["gravity/0", "contact/0", "static/1", "split/0", "zero/1"]);
+function recordKey(id, index) {
+  const key = id + "/" + index;
+  return replacedPrompts.has(key) ? key + "/v2" : key;
+}
 function quizKey(i) {
-  return lesson.id + "/" + i;
+  return recordKey(lesson.id, i);
 }
 function rec(i) {
   return (records[quizKey(i)] ??= {});
@@ -58,13 +64,14 @@ document
   .forEach((b) => (b.onclick = () => tab(b.dataset.tab)));
 function progress() {
   const ok = lessons.filter((l) =>
-    l.questions.every((_, i) => records[l.id + "/" + i]?.correct),
+    l.questions.every((_, i) => records[recordKey(l.id, i)]?.correct),
   ).length;
+  $("progress").style.setProperty("--completed", (100 * ok / lessons.length) + "%");
   $("progress").textContent =
     "已验证 " + ok + " / " + lessons.length + " 个知识点";
 }
 function needsReview(id, i) {
-  const a = records[id + "/" + i];
+  const a = records[recordKey(id, i)];
   return !!a && !a.correct && (a.first !== undefined || a.seen);
 }
 function navigation() {
@@ -103,18 +110,19 @@ function navigation() {
                 (l === lesson ? "active" : "") +
                 '">' +
                 l.title +
-                (l.questions.every((_, j) => records[l.id + "/" + j]?.correct)
+                (l.questions.every((_, j) => records[recordKey(l.id, j)]?.correct)
                   ? " ✓"
                   : "") +
                 "</button>",
             )
             .join("") +
+          (sectionMode ? '<button class="sectionExercise" data-section="' + i + '">练习与应用 →</button>' : "") +
           "</details>"
         );
       })
       .join("") +
     "<hr>" +
-    action("allEx", "全章教材练习");
+    action("allEx", "教材同步练习") + action("chapterReview", "章末 · 复习与提高");
   const review = lessons.flatMap((l) =>
     l.questions
       .map((q, i) => ({ l, i }))
@@ -164,12 +172,11 @@ function navigation() {
           navigation();
         }),
     );
-  $("allEx").onclick = () => {
-    verifyMode = "教材练习";
-    exercise = null;
-    verification();
-    tab("verify");
-  };
+  $("allEx").onclick = () => openSync(lesson.s);
+  $("chapterReview").onclick = () => openSync(5);
+  $("tree").querySelectorAll("[data-section]").forEach((b) => {
+    b.onclick = () => openSync(Number(b.dataset.section));
+  });
   progress();
 }
 function stop() {
@@ -183,7 +190,7 @@ async function openLesson(id) {
   lesson =
     lessons.find((l) => l.id === id) || lessons.find((l) => l.id === "slide");
   activeQuiz = 0;
-  verifyMode = "即时验证";
+  studyMode(false);
   group = lesson.s;
   exercise = null;
   store.last = lesson.id;
@@ -238,7 +245,7 @@ function play() {
 }
 function learning() {
   const friction = lesson.id === "slide";
-  $("learn").innerHTML =
+  $("lessonView").innerHTML =
     '<p class="kicker">' +
     groups[lesson.g] +
     "　/　第 " +
@@ -339,29 +346,6 @@ function learning() {
     "state",
   ].includes(lesson.id);
   $("play").onclick = play;
-  const related = exercises.filter((e) => e.lesson === lesson.id);
-  if (related.length) {
-    const box = document.createElement("details");
-    const summary = document.createElement("summary");
-    summary.textContent = "相关教材题（" + related.length + "）";
-    box.append(summary);
-    for (const e of related) {
-      const button = document.createElement("button");
-      button.className = "leaf";
-      button.textContent =
-        questionGroups[e.group] + " · 第 " + e.num + " 题　" + e.title;
-      button.onclick = () => {
-        group = e.group;
-        exercise = e;
-        verifyMode = "教材练习";
-        verification();
-        tab("verify");
-        $("work").scrollIntoView({ block: "start" });
-      };
-      box.append(button);
-    }
-    $("learn").querySelector(".card").append(box);
-  }
   $("reset").onclick = () => {
     stop();
     lab.t = 0;
@@ -463,32 +447,7 @@ function measure() {
 }
 function verification() {
   $("verify").innerHTML =
-    '<p class="kicker">学习验证</p><h2>' +
-    lesson.title +
-    '</h2><div class="tabs">' +
-    ["即时验证", "教材练习"]
-      .map(
-        (n) =>
-          '<button data-v="' +
-          n +
-          '" class="' +
-          (n === verifyMode ? "active" : "") +
-          '">' +
-          n +
-          "</button>",
-      )
-      .join("") +
-    '</div><div id="work"></div>';
-  $("verify")
-    .querySelectorAll("[data-v]")
-    .forEach(
-      (b) =>
-        (b.onclick = () => {
-          verifyMode = b.dataset.v;
-          verification();
-        }),
-    );
-  if (verifyMode === "教材练习") return bookwork();
+    '<p class="kicker">即时验证</p><h2>' + lesson.title + '</h2><div id="work"></div>';
   quiz();
 }
 function quiz() {
@@ -566,7 +525,7 @@ function quiz() {
       action("backLab", "再做实验") +
       "</div>";
     $("backLab").onclick = () => {
-      tab("learn");
+      returnToLab();
       $("canvas").scrollIntoView({ block: "center" });
     };
   }
@@ -613,69 +572,61 @@ function quiz() {
     );
   feedback();
 }
-function bookwork() {
-  const list = exercises.filter((e) => e.group === group);
-  const e = exercise;
-  const key = e ? "book/" + group + "/" + e.num : "";
-  const r = e ? (records[key] ??= {}) : {};
-  $("work").innerHTML =
-    '<div class="card"><label>同步练习栏目<select id="exgroup">' +
-    questionGroups
-      .map(
-        (n, i) =>
-          '<option value="' +
-          i +
-          '" ' +
-          (group === i ? "selected" : "") +
-          ">" +
-          esc(n) +
-          "</option>",
-      )
-      .join("") +
-    '</select></label><div class="exlist">' +
-    list
-      .map(
-        (x) =>
-          '<button data-ex="' +
-          x.num +
-          '" class="' +
-          (x === e ? "active" : "") +
-          '">' +
-          x.num +
-          "</button>",
-      )
-      .join("") +
-    "</div>" +
-    (e
-      ? "<h3>第 " +
-        e.num +
-        " 题 · " +
-        esc(e.title) +
-        "</h3>" +
-        action("original", "查看题面与配图", "primary") +
-        '<label>我的解答<textarea id="draftEx" rows="4">' +
-        esc(r.draft) +
-        "</textarea></label>" +
-        action("checkEx", "核对答案") +
-        '<div id="solution"></div>'
-      : "<p>选择题号，查看原题、记录解法并核对各小问。</p>") +
-    "</div>";
-  $("exgroup").onchange = (x) => {
-    group = +x.target.value;
-    exercise = null;
-    bookwork();
-  };
-  $("work")
-    .querySelectorAll("[data-ex]")
-    .forEach(
-      (b) =>
-        (b.onclick = () => {
-          exercise = list.find((x) => x.num === +b.dataset.ex);
-          bookwork();
-        }),
-    );
+function studyMode(sync) {
+  $("lessonView").hidden = sync;
+  $("syncView").hidden = !sync;
+  for (const [button, active] of [[$("labMode"), !sync], [$("syncMode"), sync]]) {
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  }
+}
+function openSync(selectedGroup, number = 1) {
+  const list = exercises.filter((e) => e.group === selectedGroup);
+  const e = list.find((item) => item.num === number) ?? list[0];
   if (!e) return;
-  $("original").onclick = () => openQuestion(e);
+  stop();
+  group = e.group;
+  exercise = e;
+  const route = "#sync/" + (group + 1) + "/" + e.num;
+  if (location.hash !== route) {
+    const method = location.hash.startsWith("#sync/") ? "replaceState" : "pushState";
+    history[method](null, "", route);
+  }
+  studyMode(true);
+  tab("learn");
+  const key = "book/" + group + "/" + e.num;
+  const r = records[key] ??= {};
+  const pages = [...new Set(e.regions.map((region) => region.page))].join("、");
+  const code = (group + 1) + "-" + e.num;
+  const images = e.regions.map((region, i) =>
+    '<img src="./question-images/' + code + '-' + (i + 1) +
+    '.webp" alt="' + esc(e.title) + '，印刷第 ' + region.page +
+    ' 页，原题第 ' + (i + 1) + ' 部分" style="width:' +
+    Math.round(region.w * 595 * 2.3) + 'px">'
+  ).join("");
+  $("syncView").innerHTML =
+    '<p class="kicker">第三章　/　教材同步</p><h1>' +
+    (group < 5 ? sections[group] : "复习与提高") +
+    '</h1><label class="sectionPicker">练习栏目<select id="exgroup">' +
+    questionGroups.map((name, i) => '<option value="' + i + '"' +
+      (group === i ? ' selected' : '') + '>' + esc(name) + '</option>').join("") +
+    '</select></label><nav class="exlist" aria-label="选择教材题号">' +
+    list.map((item) => '<button data-ex="' + item.num + '" aria-label="第 ' +
+      item.num + ' 题" aria-pressed="' + (item === e) + '" class="' +
+      (item === e ? 'active' : '') + '">' + item.num + '</button>').join("") +
+    '</nav><section class="card sheet"><div class="sheetMeta">' +
+    (group < 5 ? "练习与应用" : questionGroups[group]) + '　·　教材第 ' + pages +
+    ' 页</div><h2>第 ' + e.num + ' 题　' + esc(e.title) +
+    '</h2><figure class="questionPrint">' + images +
+    '</figure><details class="transcript"><summary>阅读题干文字版</summary><p>' +
+    esc(prompts[code]) + '</p></details></section><div class="card response">' +
+    '<label>我的解答<textarea id="draftEx" rows="3" placeholder="写下思路、算式或判断依据">' +
+    esc(r.draft) + '</textarea></label>' + action("checkEx", "核对参考解答", "primary") +
+    '<div id="solution"></div></div>';
+  $("exgroup").onchange = (evt) => openSync(Number(evt.target.value));
+  $("syncView").querySelectorAll("[data-ex]").forEach((button) => {
+    button.onclick = () => openSync(group, Number(button.dataset.ex));
+  });
   $("draftEx").oninput = (x) => {
     r.draft = x.target.value;
     save();
@@ -698,7 +649,6 @@ function bookwork() {
             "</label>",
         )
         .join("") +
-      action("related", "复习相关知识点") +
       "</div>";
     $("solution")
       .querySelectorAll("[data-rubric]")
@@ -709,7 +659,6 @@ function bookwork() {
             save();
           }),
       );
-    $("related").onclick = () => openLesson(e.lesson);
     const box = $("solution");
     const { drawSolution } = await import("./solutions-art.mjs");
     if (!box.isConnected || e !== exercise) return;
@@ -729,9 +678,23 @@ document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-page]");
   if (b) openBook(+b.dataset.page);
 });
-openLesson(location.hash.slice(1) || store.last || "slide");
+function returnToLab() {
+  studyMode(false);
+  history.replaceState(null, "", "#" + lesson.id);
+  tab("learn");
+}
+$("labMode").onclick = returnToLab;
+$("syncMode").onclick = () => openSync(exercise?.group ?? lesson.s, exercise?.num ?? 1);
 
-window.addEventListener("hashchange", () => {
-  const id = location.hash.slice(1);
-  if (id !== lesson?.id) openLesson(id);
-});
+async function route() {
+  const hash = location.hash.slice(1);
+  const match = /^sync\/([1-7])(?:\/([1-9]\d*))?$/.exec(hash);
+  if (match) {
+    if (!lesson) await openLesson(store.last || "slide");
+    openSync(Number(match[1]) - 1, Number(match[2] || 1));
+  } else {
+    await openLesson(hash || store.last || "slide");
+  }
+}
+route();
+window.addEventListener("hashchange", route);

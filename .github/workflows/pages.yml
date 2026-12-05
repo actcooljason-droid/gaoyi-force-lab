@@ -23,7 +23,7 @@ jobs:
         run: |
           mkdir site
           cp index.html style.css *.mjs site/
-          cp -R models vendor site/
+          cp -R models vendor question-images site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:

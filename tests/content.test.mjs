@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { lessons, groups, sections } from "../course.mjs";
+import { existsSync } from "node:fs";
+import { prompts } from "../question-text.mjs";
 import { exercises } from "../exercises.mjs";
 import { slideState, drawSlide } from "../lab.mjs";
 import { resultantAt, solveResultant } from "../models/resultant-model.mjs";
@@ -28,7 +30,7 @@ const answerKey = {
     [3.5, "原创", "cm"],
   ],
   gravity: [
-    ["竖直向下", "书80"],
+    ["从重心起，竖直向下", "原创"],
     [2.45, "原创", "N"],
   ],
   center: [
@@ -36,7 +38,7 @@ const answerKey = {
     [5, "章19", "cm"],
   ],
   contact: [
-    [0, "书80", "N"],
+    ["弹簧", "原创"],
     ["大小为零", "章8"],
   ],
   deform: [
@@ -58,7 +60,7 @@ const answerKey = {
   ],
   static: [
     [50, "章29", "N"],
-    ["向上", "书67"],
+    ["向右", "原创"],
   ],
   drag: [
     ["向东", "原创"],
@@ -93,7 +95,7 @@ const answerKey = {
     ["10 N", "合11"],
   ],
   split: [
-    [50, "书75", "N"],
+    [8, "原创", "N"],
     [40, "合17", "N"],
   ],
   multiple: [
@@ -110,7 +112,7 @@ const answerKey = {
   ],
   zero: [
     ["3 N、4 N、6 N", "合3"],
-    ["向东 12 N", "书79"],
+    ["向北 9 N", "原创"],
   ],
   solve: [
     [10, "书77", "N"],
@@ -184,41 +186,23 @@ test("逐题核对 49 道验证题的答案、选项、数值单位、解析与�
   assert.equal(seen.size, 49);
 });
 
-const expectedExerciseLinks = [
-  ["force", "diagram", "center", "freebody", "deform", "hooke", "center"],
-  ["slide", "static", "static", "slide"],
-  ["balancepair", "balancepair", "third", "freebody"],
-  [
-    "parallelogram",
-    "vector",
-    "parallelogram",
-    "split",
-    "parallelogram",
-    "split",
-    "split",
-  ],
-  ["zero", "solve", "solve", "solve", "solve"],
-  ["force", "freebody", "slide", "parallelogram", "split", "solve"],
-  ["solve", "solve", "static", "solve", "solve", "solve", "static"],
-];
-
-test("40 道教材练习原编号、关联知识点、答案、评分要点与 51 个分页选区", () => {
+test("40 道教材练习原编号、分节与章末栏目、答案、评分要点与 51 个分页选区", () => {
   assert.equal(exercises.length, 40);
   const pageSets = [[61, 62], [67], [71], [75], [79], [80], [80, 81]];
   const allRegions = new Set();
-  for (const [group, expectedLinks] of expectedExerciseLinks.entries()) {
+  for (const [group, count] of [7, 4, 4, 7, 5, 6, 7].entries()) {
     const groupExercises = exercises.filter((e) => e.group === group);
     assert.deepEqual(
       groupExercises.map((e) => e.num),
-      expectedLinks.map((_, i) => i + 1),
-    );
-    assert.deepEqual(
-      groupExercises.map((e) => e.lesson),
-      expectedLinks,
+      Array.from({ length: count }, (_, i) => i + 1),
     );
     for (const e of groupExercises) {
       const label = e.title;
-      assert.ok(expectedIds.includes(e.lesson), label);
+      const code = (group + 1) + "-" + e.num;
+      assert.ok(prompts[code]?.length > 15, label);
+      e.regions.forEach((_, i) => assert.ok(existsSync(new URL(
+        "../question-images/" + code + "-" + (i + 1) + ".webp", import.meta.url
+      )), label));
       assert.ok(label.trim() && e.answer.trim() && e.rubric.length > 0, label);
       assert.ok(
         e.rubric.every((t) => typeof t === "string" && t.trim()),
@@ -359,7 +343,7 @@ test("独立重算正交分解、平衡绳力与教材例题中的数值", () =>
   const quiz = (id, index) =>
     lessons.find((l) => l.id === id).questions[index][2];
   close(quiz("parallelogram", 0), Math.hypot(30, 40));
-  close(quiz("split", 0), 100 * sin(45 - 15));
+  close(quiz("split", 0), 16 * sin(30));
   close(quiz("split", 1), 80 * sin(30));
   close(quiz("multiple", 0), Math.hypot(9 - 5, 3));
   close(quiz("solve", 0), 20 * sin(30));

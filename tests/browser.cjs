@@ -120,15 +120,10 @@ async function check(browser, name, config) {
     await page.locator("#draftEx").fill("两力合成后竖直向上");
     await page.locator("#checkEx").click();
     assert.ok((await page.locator("#solution").innerText()).length > 30);
-    await page.locator("#original").click();
-    if (book) {
-      await page.waitForFunction(
-        () => document.querySelectorAll("#croppedPages canvas").length > 0,
-      );
-      await page.locator("#toggleCrop").click();
-      await page.locator("#bookCanvas").waitFor();
-    }
-    await page.locator("#closeBook").click();
+    assert.equal(await page.locator("#learn .questionPrint img").count(), 3);
+    await page.locator("#learn .questionPrint img").evaluateAll(images =>
+      Promise.all(images.map(image => image.decode())));
+    assert.equal(await page.locator("#reader").isVisible(), false);
   }
   await page.goto(base + "#slide");
   await page.reload();

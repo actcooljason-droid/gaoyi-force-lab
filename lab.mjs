@@ -54,12 +54,12 @@ export function pen(canvas) {
   ctx.scale(2, 2);
   const W = 500,
     H = 232.5;
-  ctx.fillStyle = "#eaf1df";
+  ctx.fillStyle = "#eff5fd";
   ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = "#cdd9c6";
+  ctx.fillStyle = "#c5d6ec";
   for (let x = 12; x < W; x += 15)
     for (let y = 12; y < H; y += 15) ctx.fillRect(x, y, 1, 1);
-  function line(x, y, X, Y, color = "#325c4e", width = 2) {
+  function line(x, y, X, Y, color = "#355271", width = 2) {
     ctx.beginPath();
     ctx.moveTo(x, y);
     ctx.lineTo(X, Y);
@@ -71,7 +71,7 @@ export function pen(canvas) {
     ctx.fillStyle = color;
     ctx.fillRect(x, y, w, h);
   }
-  function label(x, y, str, color = "#234b40", size = 13) {
+  function label(x, y, str, color = "#263e5c", size = 13) {
     ctx.font = "600 " + size + "px system-ui";
     ctx.fillStyle = color;
     ctx.fillText(str, x, y);
@@ -113,7 +113,7 @@ export function drawSlide(p, v, time, reveal) {
   const x = 160 + (state.pos - viewSpeed * time) * scale;
   const boardShift = (state.b - viewSpeed) * time * scale;
   p.label(18, 25, v.frame ? "随木板观察" : "相对地面观察");
-  p.label(386, 25, time.toFixed(2) + " s", "#53766d", 12);
+  p.label(386, 25, time.toFixed(2) + " s", "#485e7a", 12);
   p.box(23, 162, 454, 18, "#a7794f");
   p.box(23, 162, 454, 4, "#604a36");
   for (let tick = 0; tick < 24; tick++) {
@@ -141,9 +141,9 @@ export function drawSlide(p, v, time, reveal) {
   for (let grain = 0; grain < 4; grain++)
     p.line(x - 29, 121 + grain * 10, x - 15, 120 + grain * 10, "#bc8a54", 1);
   p.label(x - 19, 143, "木块", "#443321");
-  p.label(26, 207, "水平木板", "#4c614a");
-  p.arrow(x, 90, (state.speed - viewSpeed) * 19, 0, "#238279", "v");
-  if (state.b && !v.frame) p.arrow(135, 201, 42, 0, "#238279", "板速");
+  p.label(26, 207, "水平木板", "#425c78");
+  p.arrow(x, 90, (state.speed - viewSpeed) * 19, 0, "#1762aa", "v");
+  if (state.b && !v.frame) p.arrow(135, 201, 42, 0, "#1762aa", "板速");
   if (v.mode >= 2) {
     const anchor = x + 40,
       meterX = anchor + 17;

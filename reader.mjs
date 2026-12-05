@@ -1,6 +1,4 @@
 const by = (id) => document.getElementById(id);
-let question = null,
-  cropped = false;
 let db,
   doc,
   page = 64,
@@ -57,50 +55,12 @@ async function loadFile(blob) {
 }
 async function show() {
   const stamp = ++serial;
-  const cropArea = by("croppedPages");
-  cropArea.replaceChildren();
-  by("bookCanvas").hidden = cropped;
-  by("toggleCrop").hidden = !question;
-  by("toggleCrop").textContent = cropped ? "展开整页" : "只看题面";
-  by("prevPage").hidden = by("nextPage").hidden = cropped;
   by("bookTitle").textContent = "教材原页 · 印刷第 " + page + " 页";
   by("prevPage").disabled = page <= 56;
   by("nextPage").disabled = page >= 81;
   if (!doc) return;
   renderTask?.cancel();
   try {
-    if (cropped && question) {
-      for (const region of question.regions) {
-        const pdfPage = await doc.getPage(region.page + 5),
-          v = pdfPage.getViewport({ scale: 2 });
-        const tmp = document.createElement("canvas");
-        tmp.width = v.width;
-        tmp.height = v.height;
-        await pdfPage.render({
-          canvasContext: tmp.getContext("2d"),
-          viewport: v,
-        }).promise;
-        if (stamp !== serial) return;
-        const c = document.createElement("canvas");
-        c.width = Math.ceil(tmp.width * region.w);
-        c.height = Math.ceil(tmp.height * region.h);
-        c.getContext("2d").drawImage(
-          tmp,
-          region.x * tmp.width,
-          region.y * tmp.height,
-          c.width,
-          c.height,
-          0,
-          0,
-          c.width,
-          c.height,
-        );
-        cropArea.append(c);
-      }
-      by("bookMsg").textContent =
-        "第 " + question.num + " 题 · " + question.title;
-      return;
-    }
     const p = await doc.getPage(page + 5);
     if (stamp !== serial) return;
     const v = p.getViewport({ scale: 1.7 }),
@@ -120,16 +80,7 @@ async function show() {
       by("bookMsg").textContent = e.message;
   }
 }
-export function openQuestion(e) {
-  return openBook(e.page, e);
-}
-by("toggleCrop").onclick = () => {
-  cropped = !cropped;
-  show();
-};
-export async function openBook(n, e = null) {
-  question = e;
-  cropped = !!e;
+export async function openBook(n) {
   page = n;
   if (!by("reader").open) by("reader").showModal();
   by("bookMsg").textContent =
