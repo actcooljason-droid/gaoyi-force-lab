@@ -121,7 +121,7 @@ async function checkTextbookExercises(page, exercises) {
       await Promise.all(items.map(image => image.decode()));
       return items.filter(image => image.naturalWidth > 0).length;
     });
-    assert.equal(await page.locator("#reader").isVisible(), false);
+    assert.equal(await page.locator("input[type=file]").count(), 0);
     assert.equal(await page.locator("#verify #exgroup").count(), 0);
     await page.locator("#draftEx").fill(key);
     await page.locator("#checkEx").click();

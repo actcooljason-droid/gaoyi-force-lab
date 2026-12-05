@@ -1,123 +1,85 @@
-const by = (id) => document.getElementById(id);
-let db,
-  doc,
-  page = 64,
-  serial = 0,
-  renderTask,
-  loading;
-async function library() {
-  return (loading ??= import("./vendor/pdf/pdf.min.mjs").then((m) => {
-    m.GlobalWorkerOptions.workerSrc = new URL(
-      "./vendor/pdf/pdf.worker.min.mjs",
-      import.meta.url,
-    ).href;
-    return m;
-  }));
+import { articles, bookFigures } from "./textbook.mjs";
+import { lessons, sections } from "./course.mjs";
+
+function node(tag, text) {
+  const element = document.createElement(tag);
+  if (text !== undefined) element.textContent = text;
+  return element;
 }
-function storage() {
-  return (db ??= new Promise((ok, no) => {
-    const r = indexedDB.open("force-textbook", 1);
-    r.onupgradeneeded = () => r.result.createObjectStore("books");
-    r.onsuccess = () => ok(r.result);
-    r.onerror = () => no(r.error);
-  }));
+
+function physicsText(tag, text) {
+  const element = node(tag);
+  // Preserve searchable text while displaying the textbook's force subscripts.
+  for (const part of text.split(/(F(?:max|[1-4][xy]?|[Nf压])|G[xy])/g)) {
+    if (/^(?:F(?:max|[1-4][xy]?|[Nf压])|G[xy])$/.test(part))
+      element.append(part[0], node("sub", part.slice(1)));
+    else element.append(part);
+  }
+  return element;
 }
-async function saved(write) {
-  const d = await storage();
-  return new Promise((ok, no) => {
-    const t = d.transaction("books", write ? "readwrite" : "readonly"),
-      s = t.objectStore("books"),
-      r = write ? s.put(write, "book") : s.get("book");
-    t.oncomplete = () => ok(r.result);
-    t.onerror = () => no(t.error);
+
+function blockElement(block) {
+  if (typeof block === "string") return physicsText("p", block);
+  if (block.heading) return node("h2", block.heading);
+  if (block.equation) {
+    const formula = physicsText("p", block.equation);
+    formula.className = "bookEquation";
+    return formula;
+  }
+  if (block.table) {
+    const { caption, head, rows } = block.table;
+    const table = node("table");
+    table.createCaption().textContent = caption;
+    const titleRow = table.createTHead().insertRow();
+    for (const value of head) {
+      const th = node("th", value);
+      th.scope = "col";
+      titleRow.append(th);
+    }
+    const body = table.createTBody();
+    for (const values of rows) {
+      const row = body.insertRow();
+      for (const value of values) row.insertCell().textContent = value;
+    }
+    const scroll = node("div");
+    scroll.className = "dataTable";
+    scroll.append(table);
+    return scroll;
+  }
+  const { id, caption, page } = bookFigures[block.figure];
+  const figure = node("figure");
+  const image = node("img");
+  image.src = "./book-figures/" + id + ".webp";
+  image.alt = caption;
+  const label = /^\d/.test(id) ? "图 " + id + "　" : "";
+  figure.append(image, node("figcaption", label + caption + " · 第 " + page + " 页"));
+  return figure;
+}
+
+export function renderBook(container, lesson, selectTopic, openExercises) {
+  const article = articles[lesson.id];
+  const source = node("p", "人教版 · 物理必修第一册　/　第 " + article.pages + " 页");
+  source.className = "kicker";
+  const select = node("select");
+  select.setAttribute("aria-label", "教材正文目录");
+  sections.forEach((name, i) => {
+    const group = node("optgroup");
+    group.label = "第 " + (i + 1) + " 节　" + name;
+    for (const id of Object.keys(articles)) {
+      const topic = lessons.find(item => item.id === id);
+      if (topic.s !== i) continue;
+      group.append(new Option(topic.title, id, false, id === lesson.id));
+    }
+    select.append(group);
   });
+  select.onchange = () => selectTopic(select.value);
+  const picker = node("label", "教材正文目录");
+  picker.className = "sectionPicker";
+  picker.append(select);
+  const paper = node("section");
+  paper.className = "card bookPaper";
+  paper.append(...article.blocks.map(blockElement));
+  const practice = node("button", "本节练习与应用 →");
+  practice.onclick = openExercises;
+  container.replaceChildren(source, node("h1", lesson.title), picker, paper, practice);
 }
-async function loadFile(blob) {
-  const data = new Uint8Array(await blob.arrayBuffer());
-  const hash = Array.from(
-    new Uint8Array(await crypto.subtle.digest("SHA-256", data)),
-    (v) => v.toString(16).padStart(2, "0"),
-  ).join("");
-  if (
-    hash !== "5526e040458d39c4cebe7f405aaee6f40a8326c526164f7029743c08ba0a373c"
-  )
-    throw Error(
-      "文件版本不匹配。请选择课程所用的人教版物理必修第一册 PDF（134 页）。",
-    );
-  const lib = await library();
-  doc = await lib.getDocument({
-    data,
-    cMapUrl: "./vendor/pdf/cmaps/",
-    cMapPacked: true,
-    standardFontDataUrl: "./vendor/pdf/standard_fonts/",
-    wasmUrl: "./vendor/pdf/wasm/",
-  }).promise;
-}
-async function show() {
-  const stamp = ++serial;
-  by("bookTitle").textContent = "教材原页 · 印刷第 " + page + " 页";
-  by("prevPage").disabled = page <= 56;
-  by("nextPage").disabled = page >= 81;
-  if (!doc) return;
-  renderTask?.cancel();
-  try {
-    const p = await doc.getPage(page + 5);
-    if (stamp !== serial) return;
-    const v = p.getViewport({ scale: 1.7 }),
-      canvas = by("bookCanvas");
-    canvas.width = v.width;
-    canvas.height = v.height;
-    renderTask = p.render({
-      canvasContext: canvas.getContext("2d"),
-      viewport: v,
-    });
-    await renderTask.promise;
-    if (stamp === serial)
-      by("bookMsg").textContent =
-        "印刷第 " + page + " 页 · PDF 第 " + (page + 5) + " 页";
-  } catch (e) {
-    if (e.name !== "RenderingCancelledException")
-      by("bookMsg").textContent = e.message;
-  }
-}
-export async function openBook(n) {
-  page = n;
-  if (!by("reader").open) by("reader").showModal();
-  by("bookMsg").textContent =
-    "首次使用请选择本机教材，文件仅在本浏览器中读取。";
-  await show();
-  if (!doc) {
-    try {
-      const b = await saved();
-      if (b && !doc) await loadFile(b);
-      await show();
-    } catch (e) {
-      by("bookMsg").textContent = "请选择教材以重新载入。";
-    }
-  }
-}
-by("pdfFile").onchange = async (e) => {
-  const b = e.target.files[0];
-  if (!b) return;
-  try {
-    await loadFile(b);
-    await show();
-    try {
-      await saved(b);
-    } catch {
-      by("bookMsg").textContent += " · 本次可读，下次需重新选择。";
-    }
-  } catch (x) {
-    by("bookMsg").textContent = x.message;
-  }
-  e.target.value = "";
-};
-by("prevPage").onclick = () => {
-  page = Math.max(56, page - 1);
-  show();
-};
-by("nextPage").onclick = () => {
-  page = Math.min(81, page + 1);
-  show();
-};
-by("closeBook").onclick = () => by("reader").close();

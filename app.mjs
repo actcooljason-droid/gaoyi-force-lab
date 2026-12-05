@@ -2,7 +2,7 @@ import { lessons, groups, sections } from "./course.mjs";
 import { prompts, figures, tables } from "./question-text.mjs";
 import { exercises } from "./exercises.mjs";
 import { slideControls, drawSlide, slideState, pen } from "./lab.mjs";
-import { openBook } from "./reader.mjs";
+import { renderBook } from "./reader.mjs";
 
 const $ = (id) => document.getElementById(id);
 const esc = (value) =>
@@ -13,8 +13,7 @@ const esc = (value) =>
     .replaceAll('"', "&quot;");
 const action = (id, label, cls = "") =>
   '<button id="' + id + '" class="' + cls + '">' + label + "</button>";
-const pageButton = (n, label) =>
-  '<button data-page="' + n + '">' + label + "</button>";
+const bookButton = (label) => '<button data-open-book>' + label + "</button>";
 let store = {};
 try {
   const data = JSON.parse(localStorage.getItem("force-course-v1"));
@@ -184,18 +183,18 @@ function stop() {
   cancelAnimationFrame(frame);
   if ($("play")) $("play").textContent = "▶ 播放";
 }
-async function openLesson(id) {
+async function openLesson(id, updateHash = true) {
   const stamp = ++epoch;
   stop();
   lesson =
     lessons.find((l) => l.id === id) || lessons.find((l) => l.id === "slide");
   activeQuiz = 0;
-  studyMode(false);
+  studyMode("lab");
   group = lesson.s;
   exercise = null;
   store.last = lesson.id;
   save();
-  history.replaceState(null, "", "#" + lesson.id);
+  if (updateHash) history.replaceState(null, "", "#" + lesson.id);
   const nextScene =
     lesson.id === "slide"
       ? { controls: slideControls, draw: drawSlide }
@@ -314,7 +313,7 @@ function learning() {
     '</div></section><div class="card"><h2>从现象到规律</h2><p>' +
     lesson.law +
     "</p>" +
-    pageButton(lesson.page, "查看教材第 " + lesson.page + " 页") +
+    bookButton("查看教材正文") +
     "</div>" +
     action("goQuiz", "进入验证 →");
   $("learn")
@@ -520,7 +519,7 @@ function quiz() {
       "</p><p>" +
       esc(why) +
       "</p>" +
-      pageButton(lesson.page, "回到教材") +
+      bookButton("回到教材") +
       " " +
       action("backLab", "再做实验") +
       "</div>";
@@ -572,13 +571,23 @@ function quiz() {
     );
   feedback();
 }
-function studyMode(sync) {
-  $("lessonView").hidden = sync;
-  $("syncView").hidden = !sync;
-  for (const [button, active] of [[$("labMode"), !sync], [$("syncMode"), sync]]) {
+function studyMode(mode) {
+  for (const [name, view] of [["lab", "lessonView"], ["book", "bookView"], ["sync", "syncView"]]) {
+    const active = name === mode;
+    $(view).hidden = !active;
+    const button = $(name + "Mode");
     button.classList.toggle("active", active);
     button.setAttribute("aria-pressed", String(active));
   }
+}
+function showBook() {
+  stop();
+  renderBook($("bookView"), lesson, id => { location.hash = "book/" + id; }, () => openSync(lesson.s));
+  const hash = "#book/" + lesson.id;
+  if (location.hash !== hash) history.pushState(null, "", hash);
+  studyMode("book");
+  tab("learn");
+  $("learn").scrollIntoView({ block: "start" });
 }
 function exerciseBody(code) {
   const table = tables[code];
@@ -613,7 +622,7 @@ function openSync(selectedGroup, number = 1) {
     const method = location.hash.startsWith("#sync/") ? "replaceState" : "pushState";
     history[method](null, "", route);
   }
-  studyMode(true);
+  studyMode("sync");
   tab("learn");
   const key = "book/" + group + "/" + e.num;
   const r = records[key] ??= {};
@@ -688,19 +697,26 @@ function openSync(selectedGroup, number = 1) {
   if (r.seen) solution();
 }
 document.addEventListener("click", (e) => {
-  const b = e.target.closest("[data-page]");
-  if (b) openBook(+b.dataset.page);
+  const b = e.target.closest("[data-open-book]");
+  if (b) showBook();
 });
 function returnToLab() {
-  studyMode(false);
+  studyMode("lab");
   history.replaceState(null, "", "#" + lesson.id);
   tab("learn");
 }
 $("labMode").onclick = returnToLab;
+$("bookMode").onclick = showBook;
 $("syncMode").onclick = () => openSync(exercise?.group ?? lesson.s, exercise?.num ?? 1);
 
 async function route() {
   const hash = location.hash.slice(1);
+  const bookTopic = /^book\/([a-z]+)$/.exec(hash);
+  if (bookTopic && lessons.some(item => item.id === bookTopic[1])) {
+    if (lesson?.id !== bookTopic[1]) await openLesson(bookTopic[1], false);
+    if (location.hash === "#" + hash) showBook();
+    return;
+  }
   const match = /^sync\/([1-7])(?:\/([1-9]\d*))?$/.exec(hash);
   if (match) {
     if (!lesson) await openLesson(store.last || "slide");

@@ -3,7 +3,6 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const base = process.env.COURSE_URL || "http://127.0.0.1:4287/";
-const book = process.env.COURSE_TEXTBOOK;
 const output = process.env.COURSE_EVIDENCE;
 async function check(browser, name, config) {
   const context = await browser.newContext(config);
@@ -46,38 +45,13 @@ async function check(browser, name, config) {
   await page.locator("#canvas").waitFor();
   await tab("verify");
   assert.match(await page.locator("#feedback").innerText(), /回答正确/);
-  await page.locator("#feedback [data-page]").click();
-  assert.match(await page.locator("#bookTitle").innerText(), /64/);
-  if (book) {
-    await page.locator("#pdfFile").setInputFiles({
-      name: "wrong.pdf",
-      mimeType: "application/pdf",
-      buffer: Buffer.from("wrong edition"),
-    });
-    await page.waitForFunction(() =>
-      document.querySelector("#bookMsg").textContent.includes("版本不匹配"),
-    );
-    await page.locator("#pdfFile").setInputFiles(book);
-    await page.waitForFunction(
-      () =>
-        document.querySelector("#bookMsg").textContent.includes("PDF 第 69 页"),
-      null,
-      { timeout: 60000 },
-    );
-  }
-  await page.locator("#closeBook").click();
-  await tab("learn");
-  if (book) {
-    await page.reload();
-    await page.locator("#learn [data-page]").click();
-    await page.waitForFunction(
-      () =>
-        document.querySelector("#bookMsg").textContent.includes("PDF 第 69 页"),
-      null,
-      { timeout: 60000 },
-    );
-    await page.locator("#closeBook").click();
-  }
+  await page.locator("#feedback [data-open-book]").click();
+  await page.locator("#bookView").waitFor();
+  assert.equal(new URL(page.url()).hash, "#book/slide");
+  assert.match(await page.locator(".bookPaper").innerText(), /木块在水平木板上滑动/);
+  await page.reload();
+  await page.locator(".bookPaper img").first().waitFor();
+  await page.locator("#labMode").click();
   const all = await page.evaluate(async () => {
     const c = await import("./course.mjs");
     return c.lessons.map((l) => l.id);
@@ -105,6 +79,12 @@ async function check(browser, name, config) {
         else el.value = el.value === el.max ? el.min : el.max;
         el.dispatchEvent(new Event("input", { bubbles: true }));
       });
+      await page.locator("#lessonView [data-open-book]").click();
+      assert.equal(new URL(page.url()).hash, "#book/" + id);
+      assert.equal(await page.locator("#bookView select").inputValue(), id);
+      assert.ok((await page.locator(".bookPaper p").first().innerText()).length > 0);
+      await page.locator(".bookPaper img").evaluateAll(images => Promise.all(images.map(image => image.decode())));
+      assert.equal(await page.locator("input[type=file]").count(), 0);
       assert.equal(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth + 1,
@@ -123,7 +103,7 @@ async function check(browser, name, config) {
     assert.equal(await page.locator("#learn .exerciseFigure img").count(), 1);
     await page.locator("#learn .exerciseFigure img").evaluateAll(images =>
       Promise.all(images.map(image => image.decode())));
-    assert.equal(await page.locator("#reader").isVisible(), false);
+    assert.equal(await page.locator("input[type=file]").count(), 0);
   }
   await page.goto(base + "#slide");
   await page.reload();
@@ -142,7 +122,7 @@ async function check(browser, name, config) {
       " PASS " +
       all.length +
       " lesson(s), " +
-      (book ? "local PDF verified" : "no PDF supplied"),
+      "textbook entries verified",
   );
 }
 (async () => {

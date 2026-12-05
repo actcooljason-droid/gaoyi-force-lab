@@ -85,11 +85,8 @@ textarea, input[type=text], input[type=number] { width: 100%; padding: 9px 11px;
 textarea { resize: vertical; }
 table { border-collapse: collapse; width: 100%; font-size: 13px; }
 td, th { padding: 5px; border-bottom: 1px solid var(--line); }
-dialog { width: min(850px,96vw); max-height: 90dvh; border: 1px solid var(--line); border-radius: 15px; color: var(--ink); padding: 22px; }
-dialog::backdrop { background: #13233d85; }
-#bookCanvas, .solutionFigure { display: block; max-width: 100%; height: auto; margin: 12px auto 0; }
-#bookMsg, #solution p { white-space: pre-line; }
-#bookMsg { margin: 8px 0; }
+.solutionFigure { display: block; max-width: 100%; height: auto; margin: 12px auto 0; }
+#solution p { white-space: pre-line; }
 .sectionPicker { margin: 14px 0 8px; }
 #exgroup { font-size: 15px; }
 .exlist { display: flex; flex-wrap: wrap; gap: 5px; }
@@ -125,3 +122,16 @@ dialog::backdrop { background: #13233d85; }
   .studyModes button, .exlist button { min-height: 38px; }
   #tree, #verify { border: 0; }
 }
+
+#learn { scroll-margin-top: 45px; }
+#bookView .sectionPicker select { display: block; width: 100%; margin-top: 4px; }
+.bookPaper { font-size: 16px; line-height: 1.9; }
+.bookPaper > p { margin: 0 0 .9em; }
+.bookPaper > h2 { margin: 1.1em 0 .5em; font-size: 19px; }
+.bookPaper > :first-child { margin-top: 0; }
+.bookPaper > :last-child { margin-bottom: 0; }
+.bookPaper figure { text-align: center; margin: 16px 0 22px; }
+.bookPaper img { max-width: 100%; max-height: 300px; width: auto; height: auto; }
+.bookPaper figcaption { font-size: 13px; color: var(--muted); }
+.bookPaper sub { line-height: 0; }
+.bookEquation { text-align: center; background: var(--surface); padding: 6px 10px; border-radius: 6px; }

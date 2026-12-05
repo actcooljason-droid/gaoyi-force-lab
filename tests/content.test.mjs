@@ -361,3 +361,26 @@ test("独立重算正交分解、平衡绳力与教材例题中的数值", () =>
   assert.ok(solution(4, 3).includes(Math.sqrt(50 ** 2 - 40 ** 2) + " N"));
   assert.ok(solution(4, 5).includes(((4 * 9.8) / sin(45)).toFixed(1) + " N"));
 });
+
+test("24 个正文入口均有段落和教材配图，正文所引图号均可读取", async () => {
+  const { articles, bookFigures } = await import("../textbook.mjs");
+  assert.deepEqual(Object.keys(articles).sort(), lessons.map(l => l.id).sort());
+  const referenced = new Set();
+  for (const { id } of lessons) {
+    const { blocks, pages } = articles[id];
+    assert.match(pages, /^\d+(?:–\d+)?$/);
+    const text = blocks.filter(b => typeof b === "string").join("");
+    assert.ok(text.length >= 30, id);
+    const ids = blocks.filter(b => b.figure).map(b => b.figure);
+    assert.ok(ids.length, id);
+    for (const match of text.matchAll(/图\s*(3\.\d-\d+)/g))
+      assert.ok(ids.includes(match[1]), id + " 缺少配图 " + match[1]);
+    for (const figure of ids) {
+      const meta = bookFigures[figure];
+      assert.ok(meta.caption && meta.page >= 56 && meta.page <= 78, figure);
+      assert.ok(existsSync(new URL("../book-figures/" + figure + ".webp", import.meta.url)), figure);
+      referenced.add(figure);
+    }
+  }
+  assert.equal(referenced.size, 40);
+});

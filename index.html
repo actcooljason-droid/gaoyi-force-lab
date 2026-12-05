@@ -19,27 +19,13 @@
     <aside id="tree"></aside>
     <article id="learn">
       <nav class="studyModes" aria-label="学习方式">
-        <button id="labMode">互动实验</button><button id="syncMode">教材同步</button>
+        <button id="labMode">互动实验</button><button id="bookMode">教材正文</button><button id="syncMode">同步练习</button>
       </nav>
       <div id="lessonView"></div>
+      <section id="bookView" hidden></section>
       <section id="syncView" hidden></section>
     </article>
     <aside id="verify"></aside>
   </main>
-  <dialog id="reader">
-    <div class="bar">
-      <b id="bookTitle"></b><button id="closeBook">关闭</button>
-    </div>
-    <p id="bookMsg"></p>
-    <label
-      >选择本机教材 PDF
-      <input type="file" id="pdfFile" accept="application/pdf"
-    /></label>
-    <div class="bar">
-      <button id="prevPage">上一页</button
-      ><button id="nextPage">下一页</button>
-    </div>
-    <canvas id="bookCanvas"></canvas>
-  </dialog>
   <script type="module" src="./app.mjs"></script>
 </html>
