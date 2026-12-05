@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { lessons, groups, sections } from "../course.mjs";
 import { existsSync } from "node:fs";
-import { prompts } from "../question-text.mjs";
+import { prompts, figures, tables } from "../question-text.mjs";
 import { exercises } from "../exercises.mjs";
 import { slideState, drawSlide } from "../lab.mjs";
 import { resultantAt, solveResultant } from "../models/resultant-model.mjs";
@@ -200,9 +200,12 @@ test("40 道教材练习原编号、分节与章末栏目、答案、评分要�
       const label = e.title;
       const code = (group + 1) + "-" + e.num;
       assert.ok(prompts[code]?.length > 15, label);
-      e.regions.forEach((_, i) => assert.ok(existsSync(new URL(
-        "../question-images/" + code + "-" + (i + 1) + ".webp", import.meta.url
-      )), label));
+      const referencedFigure = prompts[code].match(/图\s*([0-9.]+-\d+)/)?.[1];
+      assert.equal(figures[code]?.number, referencedFigure, label);
+      if (referencedFigure) {
+        assert.ok(figures[code].alt.length > 8, label);
+        assert.ok(existsSync(new URL("../figures/" + referencedFigure + ".webp", import.meta.url)), label);
+      }
       assert.ok(label.trim() && e.answer.trim() && e.rubric.length > 0, label);
       assert.ok(
         e.rubric.every((t) => typeof t === "string" && t.trim()),
@@ -224,6 +227,10 @@ test("40 道教材练习原编号、分节与章末栏目、答案、评分要�
     }
   }
   assert.equal(allRegions.size, 51);
+  assert.equal(Object.keys(figures).length, 24);
+  assert.deepEqual(tables["1-6"].rows.map(row => row.slice(1)), [
+    ["0","30","60","90","120","150"], ["6.0","7.2","8.3","9.5","10.6","11.8"]
+  ]);
 });
 
 function close(actual, expected, tolerance = 1e-8) {

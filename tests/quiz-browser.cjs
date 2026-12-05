@@ -100,6 +100,7 @@ async function checkQuizzes(page, lessons) {
 }
 
 async function checkTextbookExercises(page, exercises) {
+  const { prompts, figures } = await import("../question-text.mjs");
   let rendered = 0;
   await page.locator("#syncMode").click();
   for (const e of exercises) {
@@ -107,16 +108,21 @@ async function checkTextbookExercises(page, exercises) {
     await page.locator("#exgroup").selectOption(String(e.group));
     await page.locator('[data-ex="' + e.num + '"]').click();
     assert.ok((await page.locator("#syncView h2").innerText()).includes(e.title), key);
-    const images = page.locator("#learn .questionPrint img");
-    assert.equal(await images.count(), e.regions.length, key);
+    const code = (e.group + 1) + "-" + e.num;
+    const expectedText = prompts[code].split("\n").map(line => line.replace(/F_(max|f|N)/g, "F$1"));
+    const body = page.locator("#learn .exerciseBody");
+    assert.deepEqual(await body.locator(":scope > p").allTextContents(), expectedText, key);
+    assert.ok(await body.isVisible(), key);
+    const images = page.locator("#learn .sheet img");
+    assert.equal(await images.count(), figures[code] ? 1 : 0, key);
+    if (figures[code]) assert.equal(await images.getAttribute("src"), "./figures/" + figures[code].number + ".webp");
+    if (code === "1-6") assert.equal(await body.locator("table td").count(), 12);
     rendered += await images.evaluateAll(async (items) => {
       await Promise.all(items.map(image => image.decode()));
       return items.filter(image => image.naturalWidth > 0).length;
     });
     assert.equal(await page.locator("#reader").isVisible(), false);
     assert.equal(await page.locator("#verify #exgroup").count(), 0);
-    await page.locator(".transcript summary").click();
-    assert.ok((await page.locator(".transcript p").innerText()).length > 15);
     await page.locator("#draftEx").fill(key);
     await page.locator("#checkEx").click();
     assert.ok((await page.locator("#solution").innerText()).includes(e.answer), key);
@@ -124,7 +130,7 @@ async function checkTextbookExercises(page, exercises) {
       assert.ok((await page.locator("#solution").innerText()).includes(item), key);
     assert.equal((await quizRecord(page, key)).draft, key);
   }
-  assert.equal(rendered, 51);
+  assert.equal(rendered, 24);
   await page.reload();
   await page.locator("#syncView").waitFor();
   assert.equal(await page.locator("#draftEx").inputValue(), "book/6/7");
@@ -158,7 +164,7 @@ async function main() {
         quizCount +
         " 道验证题首次错误、订正与持久化；40 道教材题答案、评分要点与章节入口。",
     );
-    console.log("PASS 教材同步共 " + cropCount + " 个原题选区，全部在线加载。");
+    console.log("PASS 教材同步共 " + cropCount + " 幅教材配图，全部在线加载。");
   } finally {
     await browser.close();
   }

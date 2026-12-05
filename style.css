@@ -88,18 +88,24 @@ td, th { padding: 5px; border-bottom: 1px solid var(--line); }
 dialog { width: min(850px,96vw); max-height: 90dvh; border: 1px solid var(--line); border-radius: 15px; color: var(--ink); padding: 22px; }
 dialog::backdrop { background: #13233d85; }
 #bookCanvas, .solutionFigure { display: block; max-width: 100%; height: auto; margin: 12px auto 0; }
-#bookMsg, #solution p, .transcript p { white-space: pre-line; }
+#bookMsg, #solution p { white-space: pre-line; }
 #bookMsg { margin: 8px 0; }
 .sectionPicker { margin: 14px 0 8px; }
 #exgroup { font-size: 15px; }
 .exlist { display: flex; flex-wrap: wrap; gap: 5px; }
 .exlist button { min-width: 37px; font-variant-numeric: tabular-nums; }
 .sheet h2 { margin: 6px 0 12px; }
-.questionPrint { border-top: 1px solid var(--line); padding: 16px 0; }
-.questionPrint img { display: block; max-width: 100%; height: auto; margin: 0 auto; }
-.transcript { border-top: 1px solid var(--line); padding-top: 6px; font-size: 14px; }
-.transcript summary { color: var(--blue-dark); }
-.transcript p { line-height: 1.9; margin: 8px 0; }
+.exerciseBody { border-top: 1px solid var(--line); padding-top: 12px; font-size: 16px; line-height: 1.85; }
+.exerciseBody p + p { margin-top: .6em; }
+.exerciseBody sub { line-height: 0; }
+.exerciseFigure { margin: 16px 0 0; text-align: center; }
+.exerciseFigure img { display: block; width: auto; max-width: 100%; max-height: 260px; margin: 0 auto; }
+.exerciseFigure figcaption, .dataTable caption { font-size: 13px; color: var(--muted); }
+.dataTable { margin: 12px 0; overflow-x: auto; }
+.dataTable table { font-variant-numeric: tabular-nums; }
+.dataTable caption { text-align: left; margin-bottom: 5px; }
+.dataTable th, .dataTable td { text-align: center; padding: 5px 3px; }
+.dataTable th { background: var(--surface); }
 .mobile, [hidden] { display: none !important; }
 @media (max-width: 890px) {
   header { height: 54px; padding: 0 14px; gap: 8px; }

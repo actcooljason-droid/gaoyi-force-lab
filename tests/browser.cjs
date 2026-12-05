@@ -120,8 +120,8 @@ async function check(browser, name, config) {
     await page.locator("#draftEx").fill("两力合成后竖直向上");
     await page.locator("#checkEx").click();
     assert.ok((await page.locator("#solution").innerText()).length > 30);
-    assert.equal(await page.locator("#learn .questionPrint img").count(), 3);
-    await page.locator("#learn .questionPrint img").evaluateAll(images =>
+    assert.equal(await page.locator("#learn .exerciseFigure img").count(), 1);
+    await page.locator("#learn .exerciseFigure img").evaluateAll(images =>
       Promise.all(images.map(image => image.decode())));
     assert.equal(await page.locator("#reader").isVisible(), false);
   }

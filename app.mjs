@@ -1,5 +1,5 @@
 import { lessons, groups, sections } from "./course.mjs";
-import { prompts } from "./question-text.mjs";
+import { prompts, figures, tables } from "./question-text.mjs";
 import { exercises } from "./exercises.mjs";
 import { slideControls, drawSlide, slideState, pen } from "./lab.mjs";
 import { openBook } from "./reader.mjs";
@@ -580,6 +580,27 @@ function studyMode(sync) {
     button.setAttribute("aria-pressed", String(active));
   }
 }
+function exerciseBody(code) {
+  const table = tables[code];
+  const paragraphs = prompts[code].split("\n").map((line) =>
+    "<p>" + esc(line).replace(/F_(max|f|N)/g, "F<sub>$1</sub>") + "</p>"
+  );
+  if (table) {
+    const rows = table.rows.map(([label, ...values]) =>
+      '<tr><th scope="row">' + esc(label) + '</th>' +
+      values.map((value) => "<td>" + esc(value) + "</td>").join("") + "</tr>"
+    );
+    paragraphs.splice(1, 0, '<div class="dataTable"><table><caption>' +
+      esc(table.caption) + "</caption><tbody>" + rows.join("") + "</tbody></table></div>");
+  }
+  const figure = figures[code];
+  if (figure) {
+    paragraphs.push('<figure class="exerciseFigure"><img src="./figures/' +
+      figure.number + '.webp" alt="' + esc(figure.alt) + '"><figcaption>图 ' +
+      figure.number + "</figcaption></figure>");
+  }
+  return '<div class="exerciseBody">' + paragraphs.join("") + "</div>";
+}
 function openSync(selectedGroup, number = 1) {
   const list = exercises.filter((e) => e.group === selectedGroup);
   const e = list.find((item) => item.num === number) ?? list[0];
@@ -598,12 +619,6 @@ function openSync(selectedGroup, number = 1) {
   const r = records[key] ??= {};
   const pages = [...new Set(e.regions.map((region) => region.page))].join("、");
   const code = (group + 1) + "-" + e.num;
-  const images = e.regions.map((region, i) =>
-    '<img src="./question-images/' + code + '-' + (i + 1) +
-    '.webp" alt="' + esc(e.title) + '，印刷第 ' + region.page +
-    ' 页，原题第 ' + (i + 1) + ' 部分" style="width:' +
-    Math.round(region.w * 595 * 2.3) + 'px">'
-  ).join("");
   $("syncView").innerHTML =
     '<p class="kicker">第三章　/　教材同步</p><h1>' +
     (group < 5 ? sections[group] : "复习与提高") +
@@ -617,9 +632,7 @@ function openSync(selectedGroup, number = 1) {
     '</nav><section class="card sheet"><div class="sheetMeta">' +
     (group < 5 ? "练习与应用" : questionGroups[group]) + '　·　教材第 ' + pages +
     ' 页</div><h2>第 ' + e.num + ' 题　' + esc(e.title) +
-    '</h2><figure class="questionPrint">' + images +
-    '</figure><details class="transcript"><summary>阅读题干文字版</summary><p>' +
-    esc(prompts[code]) + '</p></details></section><div class="card response">' +
+    '</h2>' + exerciseBody(code) + '</section><div class="card response">' +
     '<label>我的解答<textarea id="draftEx" rows="3" placeholder="写下思路、算式或判断依据">' +
     esc(r.draft) + '</textarea></label>' + action("checkEx", "核对参考解答", "primary") +
     '<div id="solution"></div></div>';
