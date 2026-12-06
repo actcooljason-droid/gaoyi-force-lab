@@ -64,7 +64,7 @@ summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
 .lab { padding: 0; overflow: hidden; }
 .labhead { display: flex; align-items: center; gap: 9px; padding: 10px 16px; border-bottom: 1px solid var(--line); color: #254c79; font-size: 13px; font-weight: 650; }
 .labhead::before { content: ""; width: 9px; height: 9px; border: 2px solid var(--blue); border-radius: 50%; }
-.scene { display: block; width: 100%; height: auto; background: #f1f6fd; }
+.scene { display: block; width: 100%; height: auto; aspect-ratio: 500 / 232.5; background: #f1f6fd; }
 .panel { padding: clamp(12px, 1.3vw, 20px); }
 .controls { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(145px,100%),1fr)); gap: 10px 15px; border-top: 1px solid var(--line); margin: 14px 0 12px; padding-top: 12px; }
 .controls label, .sectionPicker, .response > label { display: block; color: var(--muted); font-size: 13px; font-weight: 600; }

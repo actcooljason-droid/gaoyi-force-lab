@@ -11,6 +11,10 @@ async function check(browser, name, config) {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(base + "#slide");
   await page.locator("#canvas").waitFor();
+  await page.waitForFunction(() => {
+    const c = document.querySelector("#canvas");
+    return c.width === Math.round(c.clientWidth * devicePixelRatio);
+  });
   const mobile = name === "mobile";
   const tab = async (n) => {
     if (mobile) await page.locator('.mobile [data-tab="' + n + '"]').click();
@@ -70,15 +74,20 @@ async function check(browser, name, config) {
           document.querySelector("#readout")?.textContent.length > 0,
         id,
       );
-      await page.locator("#reveal").click();
+      if (id === "equivalent") {
+        await page.getByRole("button", {name:"记录 O 点，换单绳"}).click();
+        await page.locator('.studio-grip[data-grip="S"]').press("ArrowUp");
+      } else {
+        await page.locator("#reveal").click();
+        const ctrl = page.locator("[data-key]").first();
+        await ctrl.evaluate((el) => {
+          if (el.tagName === "SELECT")
+            el.selectedIndex = (el.selectedIndex + 1) % el.options.length;
+          else el.value = el.value === el.max ? el.min : el.max;
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+      }
       assert.ok((await read()).length > 1);
-      const ctrl = page.locator("[data-key]").first();
-      await ctrl.evaluate((el) => {
-        if (el.tagName === "SELECT")
-          el.selectedIndex = (el.selectedIndex + 1) % el.options.length;
-        else el.value = el.value === el.max ? el.min : el.max;
-        el.dispatchEvent(new Event("input", { bubbles: true }));
-      });
       await page.locator("#lessonView [data-open-book]").click();
       assert.equal(new URL(page.url()).hash, "#book/" + id);
       assert.equal(await page.locator("#bookView select").inputValue(), id);

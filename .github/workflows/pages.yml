@@ -23,7 +23,7 @@ jobs:
         run: |
           mkdir site
           cp index.html style.css *.mjs site/
-          cp -R models book-figures figures site/
+          cp -R models book-figures figures studio site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:

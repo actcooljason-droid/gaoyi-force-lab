@@ -3,6 +3,7 @@ import { prompts, figures, tables } from "./question-text.mjs";
 import { exercises } from "./exercises.mjs";
 import { slideControls, drawSlide, slideState, pen } from "./lab.mjs";
 import { renderBook } from "./reader.mjs";
+import { mountStudio } from "./studio/lesson.mjs";
 
 const $ = (id) => document.getElementById(id);
 const esc = (value) =>
@@ -32,6 +33,7 @@ const records = (store.quiz ??= {}),
 let lesson,
   scene,
   lab,
+  studio,
   activeQuiz = 0,
   treeMode = "知识树",
   group = 0,
@@ -41,6 +43,9 @@ let lesson,
   epoch = 0;
 // Keep previous attempts for the five prompts replaced when textbook practice moved.
 const replacedPrompts = new Set(["gravity/0", "contact/0", "static/1", "split/0", "zero/1"]);
+const sceneSize = new ResizeObserver(() => {
+  if ($("canvas")?.clientWidth) draw();
+});
 function recordKey(id, index) {
   const key = id + "/" + index;
   return replacedPrompts.has(key) ? key + "/v2" : key;
@@ -186,6 +191,7 @@ function stop() {
 async function openLesson(id, updateHash = true) {
   const stamp = ++epoch;
   stop();
+  document.body.classList.remove("studio-focus");
   lesson =
     lessons.find((l) => l.id === id) || lessons.find((l) => l.id === "slide");
   activeQuiz = 0;
@@ -196,19 +202,19 @@ async function openLesson(id, updateHash = true) {
   save();
   if (updateHash && location.hash !== "#" + lesson.id)
     history[location.hash ? "pushState" : "replaceState"](null, "", "#" + lesson.id);
-  const nextScene =
-    lesson.id === "slide"
-      ? { controls: slideControls, draw: drawSlide }
+  if (lesson.id === "equivalent") {
+    scene = null;
+    lab = labs.equivalent ??= {};
+  } else {
+    const nextScene = lesson.id === "slide" ? { controls: slideControls, draw: drawSlide }
       : (await import("./scenes.mjs")).sceneFor(lesson.id);
-  if (stamp !== epoch) return;
-  scene = nextScene;
-  lab = labs[lesson.id] ??= {
-    values: Object.fromEntries(scene.controls.map((c) => [c.key, c.value])),
-    t: 0,
-    reveal: false,
-    points: [],
-    prediction: "",
-  };
+    if (stamp !== epoch) return;
+    scene = nextScene;
+    lab = labs[lesson.id] ??= {
+      values: Object.fromEntries(scene.controls.map((c) => [c.key, c.value])),
+      t: 0, reveal: false, points: [], prediction: "",
+    };
+  }
   navigation();
   learning();
   verification();
@@ -244,15 +250,32 @@ function play() {
   frame = requestAnimationFrame(tick);
 }
 function learning() {
+  studio?.dispose();
+  studio = null;
+  sceneSize.disconnect();
   const friction = lesson.id === "slide";
-  $("lessonView").innerHTML =
+  const heading =
     '<p class="kicker">' +
     groups[lesson.g] +
     "　/　第 " +
     lesson.page +
     " 页</p><h1>" +
-    lesson.title +
-    '</h1><p class="intro">' +
+    lesson.title + '</h1>';
+  const followup = '<div class="lesson-followup"><div class="card"><h2>从现象到规律</h2><p>' +
+    lesson.law + "</p>" + bookButton("查看教材正文") + "</div>" + action("goQuiz", "进入验证 →") + "</div>";
+  function enterQuiz() {
+    tab("verify");
+    $("verify").scrollIntoView({ block: "start" });
+    $("verify").querySelector("input,button")?.focus({ preventScroll: true });
+  }
+  if (lesson.id === "equivalent") {
+    $("lessonView").innerHTML = heading + '<div class="force-studio"></div>' + followup;
+    studio = mountStudio($("lessonView").querySelector(".force-studio"), lab);
+    studio.select(lab.selected || "bench", false);
+    $("goQuiz").onclick = enterQuiz;
+    return;
+  }
+  $("lessonView").innerHTML = heading + '<p class="intro">' +
     lesson.task +
     '</p><section class="lab"><div class="labhead">互动实验　·　' +
     (friction ? "木块与水平木板" : lesson.title) +
@@ -311,12 +334,7 @@ function learning() {
     (friction
       ? '<label>在图上左右划动或选择木块所受摩擦力 <select id="predict"><option value="">选择方向</option><option>向左</option><option>向右</option><option>零</option></select></label><span id="predResult"></span><div id="measure"></div>'
       : "") +
-    '</div></section><div class="card"><h2>从现象到规律</h2><p>' +
-    lesson.law +
-    "</p>" +
-    bookButton("查看教材正文") +
-    "</div>" +
-    action("goQuiz", "进入验证 →");
+    '</div></section>' + followup;
   $("learn")
     .querySelectorAll("[data-key]")
     .forEach(
@@ -361,11 +379,7 @@ function learning() {
     $("reveal").textContent = lab.reveal ? "隐藏受力提示" : "显示受力提示";
     draw();
   };
-  $("goQuiz").onclick = () => {
-    tab("verify");
-    $("verify").scrollIntoView({ block: "start" });
-    $("verify").querySelector("input,button")?.focus({ preventScroll: true });
-  };
+  $("goQuiz").onclick = enterQuiz;
   if (friction) {
     const canvas = $("canvas");
     canvas.style.touchAction = "pan-y";
@@ -400,6 +414,7 @@ function learning() {
     measure();
   }
   draw();
+  sceneSize.observe($("canvas"));
 }
 function measure() {
   const m = $("measure");
@@ -748,6 +763,20 @@ $("syncMode").onclick = () => {
 
 async function route() {
   const hash = location.hash.slice(1);
+  const version = /^(equivalent|studio)\/(bench|plot|challenge)$/.exec(hash);
+  if (version) {
+    if (lesson?.id !== "equivalent" || !studio) await openLesson("equivalent", false);
+    if (location.hash.slice(1) !== hash) return;
+    const focused = version[1] === "studio";
+    const wasFocused = document.body.classList.contains("studio-focus");
+    document.body.classList.toggle("studio-focus", focused);
+    studyMode("lab");
+    if (document.querySelector("main").dataset.tab !== "learn") tab("learn");
+    studio.select(version[2], focused);
+    if (focused !== wasFocused) window.scrollTo(0, 0);
+    return;
+  }
+  document.body.classList.remove("studio-focus");
   const bookTopic = /^book\/([a-z]+)$/.exec(hash);
   if (bookTopic && lessons.some(item => item.id === bookTopic[1])) {
     if (lesson?.id !== bookTopic[1]) await openLesson(bookTopic[1], false);

@@ -48,12 +48,13 @@ export function slideState(v, t) {
   return { speed, pos, b, normal: n, f, pull };
 }
 export function pen(canvas) {
-  const ctx = canvas.getContext("2d");
-  canvas.width = 1000;
-  canvas.height = 465;
-  ctx.scale(2, 2);
   const W = 500,
     H = 232.5;
+  const pixels = Math.max(1, Math.round((canvas.clientWidth || W) * (globalThis.devicePixelRatio || 1)));
+  canvas.width = pixels;
+  canvas.height = Math.max(1, Math.round(pixels * H / W));
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
   ctx.fillStyle = "#eff5fd";
   ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = "#c5d6ec";
