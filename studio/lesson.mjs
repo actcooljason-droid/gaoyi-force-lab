@@ -43,6 +43,7 @@ export function mountStudio(host, saved) {
   const stage = get(".studio-stage"),
     canvas = get("canvas"),
     ctx = canvas.getContext("2d");
+  const tabletLandscape = window.matchMedia("(orientation: landscape) and (min-width: 700px) and (min-height: 540px)");
   const pieces = get(".studio-pieces"),
     tools = get(".studio-tools"),
     status = get(".studio-status");
@@ -118,7 +119,7 @@ export function mountStudio(host, saved) {
         state.mark ? "一根绳能把结点拉回 O 吗？" : "两根绳怎样拉动同一个结点？",
         state.mark
           ? "拖动紫色把手 F，让金属环的中心回到刚才留下的 O 标记。"
-          : "用手指拖动 A、B 把手或测力计。选好一个位置后，记录结点并换成单绳。",
+          : "拖动测力计 A、B 的表身或尾端。选好位置后，记录结点，再换单绳。",
       );
       button("swap", state.mark ? "回到双绳" : "记录 O 点，换单绳", true);
     } else if (mode === "plot") {
@@ -274,6 +275,14 @@ export function mountStudio(host, saved) {
   function render() {
     if (!mode) return;
     observation = update();
+    if (!active.size && tabletLandscape.matches && stage.clientWidth) {
+      const board = stage.getBoundingClientRect();
+      const below = stage.parentElement.getBoundingClientRect().bottom - board.bottom;
+      const border = stage.offsetHeight - stage.clientHeight;
+      // Measure from the page origin so scrolling or dragging never zooms the board.
+      const surround = Math.ceil(window.scrollY + board.top + below + border);
+      stage.style.setProperty("--studio-surround", surround + "px");
+    }
     const w = stage.clientWidth,
       h = stage.clientHeight;
     if (w < 1 || h < 1) return;

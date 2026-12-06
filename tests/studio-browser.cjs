@@ -10,6 +10,7 @@ const devices = [
   ["side-panel", 510, 820, 2, false],
   ["tablet", 820, 1100, 2, true],
   ["tablet-landscape", 1024, 768, 2, true],
+  ["tablet-short-landscape", 812, 600, 2, true],
   ["desktop", 1440, 950, 1, false],
 ];
 async function run(browser, [name, width, height, dpr, touch]) {
@@ -49,6 +50,16 @@ async function run(browser, [name, width, height, dpr, touch]) {
         c.height === Math.round(s.clientHeight * devicePixelRatio)
       );
     });
+    if (touch && width >= 700 && width > height) {
+      const fit = await root.evaluate((el) => {
+        const board = el.querySelector(".studio-stage").getBoundingClientRect();
+        const buttons = [...el.querySelectorAll(".studio-tools button:not([hidden])")];
+        return board.height >= 200 && board.top + scrollY >= 0 && buttons.every(
+          (button) => button.getBoundingClientRect().bottom + scrollY <= document.documentElement.clientHeight,
+        );
+      });
+      assert.ok(fit, name + " board, readings and actions on first screen");
+    }
   }
   async function drag(m, entries) {
     await stage.scrollIntoViewIfNeeded();
@@ -122,6 +133,7 @@ async function run(browser, [name, width, height, dpr, touch]) {
       name + " collinear double grip " + readings,
     );
     await button("swap").click();
+    await layout();
     assert.ok(!(await root.locator("#readout").getAttribute("data-result")));
     // For two coincident hands at x=0.40: 18(q-.095)=64(.4-q-.12).
     const q = (64 * 0.28 + 18 * 0.095) / 82,
@@ -185,6 +197,7 @@ async function run(browser, [name, width, height, dpr, touch]) {
     await root.locator(".studio-expand").click();
     await page.waitForURL("**/#equivalent/challenge");
     await page.locator(".studyModes").waitFor({ state: "visible" });
+    await layout();
     if (name === "phone") {
       // The empty part of the diagram remains a normal scrolling surface.
       await stage.scrollIntoViewIfNeeded();
