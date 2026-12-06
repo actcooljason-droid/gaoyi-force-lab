@@ -1,3 +1,4 @@
+import { studioFrame, fitStudioBoard } from "./shell.mjs";
 import {
   magnitude,
   minus,
@@ -30,20 +31,11 @@ export function mountStudio(host, saved) {
     grips = [],
     scheduled = 0;
   const active = new Map();
-  host.innerHTML = `
-    <nav class="studio-nav" aria-label="选择实验版本"><div class="studio-tabs"></div><a class="studio-expand"></a></nav>
-    <section class="studio-card" aria-labelledby="studio-title">
-      <div class="studio-heading"><h2 id="studio-title"></h2><p data-instruction></p></div>
-      <div class="studio-stage"><canvas aria-hidden="true"></canvas><div class="studio-pieces"></div></div>
-      <div class="studio-meters" aria-label="实验读数"></div>
-      <div class="studio-footer"><p class="studio-status" id="readout"></p><div class="studio-tools"></div></div>
-      <span class="studio-sr" data-announce aria-live="polite"></span>
-    </section>`;
+  host.innerHTML = studioFrame('<canvas aria-hidden="true"></canvas>');
   const get = (s) => host.querySelector(s);
   const stage = get(".studio-stage"),
     canvas = get("canvas"),
     ctx = canvas.getContext("2d");
-  const tabletLandscape = window.matchMedia("(orientation: landscape) and (min-width: 700px) and (min-height: 540px)");
   const pieces = get(".studio-pieces"),
     tools = get(".studio-tools"),
     status = get(".studio-status");
@@ -275,14 +267,7 @@ export function mountStudio(host, saved) {
   function render() {
     if (!mode) return;
     observation = update();
-    if (!active.size && tabletLandscape.matches && stage.clientWidth) {
-      const board = stage.getBoundingClientRect();
-      const below = stage.parentElement.getBoundingClientRect().bottom - board.bottom;
-      const border = stage.offsetHeight - stage.clientHeight;
-      // Measure from the page origin so scrolling or dragging never zooms the board.
-      const surround = Math.ceil(window.scrollY + board.top + below + border);
-      stage.style.setProperty("--studio-surround", surround + "px");
-    }
+    if (!active.size) fitStudioBoard(stage);
     const w = stage.clientWidth,
       h = stage.clientHeight;
     if (w < 1 || h < 1) return;

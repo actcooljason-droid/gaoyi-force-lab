@@ -4,6 +4,8 @@ import { exercises } from "./exercises.mjs";
 import { slideControls, drawSlide, slideState, pen } from "./lab.mjs";
 import { renderBook } from "./reader.mjs";
 import { mountStudio } from "./studio/lesson.mjs";
+import { mountTopicStudio } from "./studio/topic-studio.mjs";
+import { loadTopic } from "./studio/topics.mjs";
 
 const $ = (id) => document.getElementById(id);
 const esc = (value) =>
@@ -31,9 +33,11 @@ const records = (store.quiz ??= {}),
   labs = {},
   questionGroups = [...sections.map((name, i) => "第 " + (i + 1) + " 节　" + name + " · 练习与应用"), "复习与提高 A 组", "复习与提高 B 组"];
 let lesson,
+  topic,
   scene,
   lab,
   studio,
+  renderedLessonId,
   activeQuiz = 0,
   treeMode = "知识树",
   group = 0,
@@ -58,10 +62,14 @@ function rec(i) {
 }
 function tab(name) {
   document.querySelector("main").dataset.tab = name;
-  if (matchMedia("(max-width:890px)").matches) window.scrollTo(0, 0);
+  if (matchMedia("(max-width: 890px), (max-width: 1150px) and (pointer: coarse)").matches) window.scrollTo(0, 0);
   document
     .querySelectorAll(".mobile button")
-    .forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
+    .forEach((b) => {
+      const selected = b.dataset.tab === name;
+      b.classList.toggle("active", selected);
+      b.setAttribute("aria-pressed", String(selected));
+    });
 }
 document
   .querySelectorAll(".mobile button")
@@ -203,13 +211,19 @@ async function openLesson(id, updateHash = true) {
   if (updateHash && location.hash !== "#" + lesson.id)
     history[location.hash ? "pushState" : "replaceState"](null, "", "#" + lesson.id);
   if (lesson.id === "equivalent") {
+    topic = null;
     scene = null;
     lab = labs.equivalent ??= {};
   } else {
-    const nextScene = lesson.id === "slide" ? { controls: slideControls, draw: drawSlide }
-      : (await import("./scenes.mjs")).sceneFor(lesson.id);
+    const selected = lesson;
+    const [nextScene, nextTopic] = await Promise.all([
+      selected.id === "slide" ? { controls: slideControls, draw: drawSlide }
+        : import("./scenes.mjs").then(module => module.sceneFor(selected.id)),
+      loadTopic(selected),
+    ]);
     if (stamp !== epoch) return;
     scene = nextScene;
+    topic = nextTopic;
     lab = labs[lesson.id] ??= {
       values: Object.fromEntries(scene.controls.map((c) => [c.key, c.value])),
       t: 0, reveal: false, points: [], prediction: "",
@@ -252,6 +266,7 @@ function play() {
 function learning() {
   studio?.dispose();
   studio = null;
+  renderedLessonId = lesson.id;
   sceneSize.disconnect();
   const friction = lesson.id === "slide";
   const heading =
@@ -275,8 +290,10 @@ function learning() {
     $("goQuiz").onclick = enterQuiz;
     return;
   }
-  $("lessonView").innerHTML = heading + '<p class="intro">' +
-    lesson.task +
+  $("lessonView").innerHTML = heading + '<div class="force-studio"></div>' + followup +
+    '<details class="topic-extra"' + (lab.extraOpen ? ' open' : '') + '><summary>' +
+    (friction ? "拓展实验 · 匀速牵引与测量记录" : "拓展实验 · 其他条件与观察") +
+    '</summary><p class="intro">' + lesson.task +
     '</p><section class="lab"><div class="labhead">互动实验　·　' +
     (friction ? "木块与水平木板" : lesson.title) +
     '</div><canvas id="canvas" class="scene" role="img"></canvas><div class="panel"><div class="actions">' +
@@ -334,7 +351,19 @@ function learning() {
     (friction
       ? '<label>在图上左右划动或选择木块所受摩擦力 <select id="predict"><option value="">选择方向</option><option>向左</option><option>向右</option><option>零</option></select></label><span id="predResult"></span><div id="measure"></div>'
       : "") +
-    '</div></section>' + followup;
+    '</div></section></details>';
+  const workshop = lab.workshop ??= {};
+  studio = mountTopicStudio($("lessonView").querySelector(".force-studio"), lesson, topic, workshop);
+  studio.select(workshop.selected || "bench", document.body.classList.contains("studio-focus"));
+  const extra = $("lessonView").querySelector(".topic-extra");
+  extra.ontoggle = () => {
+    if (!extra.isConnected) return;
+    lab.extraOpen = extra.open;
+    if (extra.open) {
+      draw();
+      if (friction) measure();
+    } else stop();
+  };
   $("learn")
     .querySelectorAll("[data-key]")
     .forEach(
@@ -411,9 +440,11 @@ function learning() {
       $("reveal").textContent = "隐藏受力提示";
       draw();
     };
-    measure();
   }
-  draw();
+  if (extra.open) {
+    draw();
+    if (friction) measure();
+  }
   sceneSize.observe($("canvas"));
 }
 function measure() {
@@ -750,7 +781,9 @@ document.addEventListener("click", (e) => {
 });
 function returnToLab() {
   studyMode("lab");
-  if (location.hash !== "#" + lesson.id) history.pushState(null, "", "#" + lesson.id);
+  const part = lab?.workshop?.selected || lab?.selected || "bench";
+  const hash = "#" + lesson.id + (part === "bench" ? "" : "/" + part);
+  if (location.hash !== hash) history.pushState(null, "", hash);
   tab("learn");
 }
 $("labMode").onclick = returnToLab;
@@ -764,29 +797,33 @@ $("syncMode").onclick = () => {
 async function route() {
   const hash = location.hash.slice(1);
   const version = /^(equivalent|studio)\/(bench|plot|challenge)$/.exec(hash);
-  if (version) {
-    if (lesson?.id !== "equivalent" || !studio) await openLesson("equivalent", false);
+  const topicPart = /^(studio\/)?([a-z]+)\/(bench|model|challenge)$/.exec(hash);
+  if (version || (topicPart && topicPart[2] !== "equivalent" && lessons.some(l => l.id === topicPart[2]))) {
+    const id = version ? "equivalent" : topicPart[2];
+    const part = version ? version[2] : topicPart[3];
+    if (lesson?.id !== id || renderedLessonId !== id) await openLesson(id, false);
     if (location.hash.slice(1) !== hash) return;
-    const focused = version[1] === "studio";
+    const focused = version ? version[1] === "studio" : Boolean(topicPart[1]);
     const wasFocused = document.body.classList.contains("studio-focus");
     document.body.classList.toggle("studio-focus", focused);
     studyMode("lab");
     if (document.querySelector("main").dataset.tab !== "learn") tab("learn");
-    studio.select(version[2], focused);
+    stop();
+    studio.select(part, focused);
     if (focused !== wasFocused) window.scrollTo(0, 0);
     return;
   }
   document.body.classList.remove("studio-focus");
   const bookTopic = /^book\/([a-z]+)$/.exec(hash);
   if (bookTopic && lessons.some(item => item.id === bookTopic[1])) {
-    if (lesson?.id !== bookTopic[1]) await openLesson(bookTopic[1], false);
+    if (lesson?.id !== bookTopic[1] || renderedLessonId !== bookTopic[1]) await openLesson(bookTopic[1], false);
     if (location.hash === "#" + hash) showBook();
     return;
   }
   const match = /^sync\/([1-7])(?:\/([1-9]\d*))?$/.exec(hash);
   if (match) {
-    if (!lesson) await openLesson(store.last || "slide", false);
-    openSync(Number(match[1]) - 1, Number(match[2] || 1));
+    if (!lesson || renderedLessonId !== lesson.id) await openLesson(lesson?.id || store.last || "slide", false);
+    if (location.hash.slice(1) === hash) openSync(Number(match[1]) - 1, Number(match[2] || 1));
   } else {
     await openLesson(hash || store.last || "slide");
   }

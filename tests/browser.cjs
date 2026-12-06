@@ -9,7 +9,13 @@ async function check(browser, name, config) {
   const page = await context.newPage(),
     errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  async function openExtra() {
+    const details = page.locator(".topic-extra");
+    await details.waitFor({ state: "attached" });
+    if (!(await details.evaluate(el => el.open))) await details.locator("summary").click();
+  }
   await page.goto(base + "#slide");
+  await openExtra();
   await page.locator("#canvas").waitFor();
   await page.waitForFunction(() => {
     const c = document.querySelector("#canvas");
@@ -46,7 +52,7 @@ async function check(browser, name, config) {
   await page.locator("#submit").click();
   assert.match(await page.locator("#feedback").innerText(), /回答正确/);
   await page.reload();
-  await page.locator("#canvas").waitFor();
+  await page.locator(".studio-stage").waitFor();
   await tab("verify");
   assert.match(await page.locator("#feedback").innerText(), /回答正确/);
   await page.locator("#feedback [data-open-book]").click();
@@ -67,17 +73,18 @@ async function check(browser, name, config) {
       const leaf = page.locator('[data-leaf="' + id + '"]');
       await leaf.evaluate((b) => (b.closest("details").open = true));
       await leaf.click();
-      await page.locator("#readout").waitFor();
       await page.waitForFunction(
         (id) =>
           location.hash === "#" + id &&
-          document.querySelector("#readout")?.textContent.length > 0,
+          (id === "equivalent" ? document.querySelector(".studio-stage canvas") :
+            document.querySelector(".topic-studio")?.dataset.topic === id),
         id,
       );
       if (id === "equivalent") {
         await page.getByRole("button", {name:"记录 O 点，换单绳"}).click();
         await page.locator('.studio-grip[data-grip="S"]').press("ArrowUp");
       } else {
+        await openExtra();
         await page.locator("#reveal").click();
         const ctrl = page.locator("[data-key]").first();
         await ctrl.evaluate((el) => {
@@ -116,7 +123,7 @@ async function check(browser, name, config) {
   }
   await page.goto(base + "#slide");
   await page.reload();
-  await page.locator("#canvas").waitFor();
+  await page.locator(".topic-studio .topic-figure").waitFor();
   if (output) {
     fs.mkdirSync(output, { recursive: true });
     await page.screenshot({

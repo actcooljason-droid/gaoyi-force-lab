@@ -88,7 +88,7 @@ async function checkQuizzes(page, lessons) {
   assert.match(await page.locator("#progress").innerText(), /24\s*\/\s*24/);
 
   await page.reload();
-  await page.locator("#readout").waitFor();
+  await page.locator(".studio-stage").waitFor();
   assert.match(await page.locator("#progress").innerText(), /24\s*\/\s*24/);
   const saved = await page.evaluate(
     () => JSON.parse(localStorage.getItem("force-course-v1")).quiz,
@@ -152,7 +152,7 @@ async function main() {
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(base.split("#")[0] + "#slide");
-    await page.locator("#readout").waitFor();
+    await page.locator(".studio-stage").waitFor();
     const quizCount = await checkQuizzes(page, lessons);
     console.log(
       "已复核 " + quizCount + " 道即时验证题，正在核对教材答题入口。",
