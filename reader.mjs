@@ -56,7 +56,7 @@ function blockElement(block) {
   return figure;
 }
 
-export function renderBook(container, lesson, selectTopic, openExercises) {
+export function renderBook(container, lesson, selectTopic, openExercises, practiceLabel) {
   const article = articles[lesson.id];
   const source = node("p", "人教版 · 物理必修第一册　/　第 " + article.pages + " 页");
   source.className = "kicker";
@@ -79,7 +79,23 @@ export function renderBook(container, lesson, selectTopic, openExercises) {
   const paper = node("section");
   paper.className = "card bookPaper";
   paper.append(...article.blocks.map(blockElement));
-  const practice = node("button", "本节练习与应用 →");
+  const practice = node("button", practiceLabel);
   practice.onclick = openExercises;
-  container.replaceChildren(source, node("h1", lesson.title), picker, paper, practice);
+  const pager = node("nav");
+  pager.className = "bookPager";
+  pager.setAttribute("aria-label", "正文翻页");
+  const index = select.selectedIndex;
+  for (const [label, offset] of [["← 上一部分", -1], ["下一部分 →", 1]]) {
+    const destination = select.options[index + offset];
+    const button = node("button");
+    button.type = "button";
+    button.append(node("span", label));
+    button.disabled = !destination;
+    if (destination) {
+      button.append(node("strong", destination.label));
+      button.onclick = () => selectTopic(destination.value);
+    }
+    pager.append(button);
+  }
+  container.replaceChildren(source, node("h1", lesson.title), picker, paper, pager, practice);
 }

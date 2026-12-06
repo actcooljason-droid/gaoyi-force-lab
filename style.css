@@ -135,3 +135,9 @@ td, th { padding: 5px; border-bottom: 1px solid var(--line); }
 .bookPaper figcaption { font-size: 13px; color: var(--muted); }
 .bookPaper sub { line-height: 0; }
 .bookEquation { text-align: center; background: var(--surface); padding: 6px 10px; border-radius: 6px; }
+
+.bookPager { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0 0 16px; }
+.bookPager button { display: grid; align-content: center; gap: 3px; min-height: 56px; padding: 9px 12px; text-align: left; }
+.bookPager button:last-child { text-align: right; }
+.bookPager span { font-size: 13px; color: var(--blue-dark); }
+.bookPager strong { line-height: 1.4; overflow-wrap: anywhere; }

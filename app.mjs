@@ -194,7 +194,8 @@ async function openLesson(id, updateHash = true) {
   exercise = null;
   store.last = lesson.id;
   save();
-  if (updateHash) history.replaceState(null, "", "#" + lesson.id);
+  if (updateHash && location.hash !== "#" + lesson.id)
+    history[location.hash ? "pushState" : "replaceState"](null, "", "#" + lesson.id);
   const nextScene =
     lesson.id === "slide"
       ? { controls: slideControls, draw: drawSlide }
@@ -580,11 +581,25 @@ function studyMode(mode) {
     button.setAttribute("aria-pressed", String(active));
   }
 }
+function navigateBook(id, practiceOrigin) {
+  const hash = "#book/" + id;
+  if (location.hash !== hash) history.pushState({ practiceOrigin }, "", hash);
+  route();
+}
+function readFromPractice() {
+  const topic = group >= sections.length || group === lesson.s
+    ? lesson : lessons.find(item => item.s === group);
+  navigateBook(topic.id, { group, num: exercise.num });
+}
 function showBook() {
   stop();
-  renderBook($("bookView"), lesson, id => { location.hash = "book/" + id; }, () => openSync(lesson.s));
   const hash = "#book/" + lesson.id;
   if (location.hash !== hash) history.pushState(null, "", hash);
+  const origin = history.state?.practiceOrigin;
+  renderBook($("bookView"), lesson,
+    id => navigateBook(id, origin),
+    () => origin ? openSync(origin.group, origin.num) : openSync(lesson.s),
+    origin ? "返回原题 · 第 " + origin.num + " 题" : "本节练习与应用 →");
   studyMode("book");
   tab("learn");
   $("learn").scrollIntoView({ block: "start" });
@@ -610,17 +625,18 @@ function exerciseBody(code) {
   }
   return '<div class="exerciseBody">' + paragraphs.join("") + "</div>";
 }
-function openSync(selectedGroup, number = 1) {
+function openSync(selectedGroup, number = store.lastExercise?.[selectedGroup] ?? 1) {
   const list = exercises.filter((e) => e.group === selectedGroup);
   const e = list.find((item) => item.num === number) ?? list[0];
   if (!e) return;
   stop();
   group = e.group;
   exercise = e;
+  (store.lastExercise ??= {})[group] = e.num;
+  save();
   const route = "#sync/" + (group + 1) + "/" + e.num;
   if (location.hash !== route) {
-    const method = location.hash.startsWith("#sync/") ? "replaceState" : "pushState";
-    history[method](null, "", route);
+    history.pushState(null, "", route);
   }
   studyMode("sync");
   tab("learn");
@@ -644,7 +660,24 @@ function openSync(selectedGroup, number = 1) {
     '</h2>' + exerciseBody(code) + '</section><div class="card response">' +
     '<label>我的解答<textarea id="draftEx" rows="3" placeholder="写下思路、算式或判断依据">' +
     esc(r.draft) + '</textarea></label>' + action("checkEx", "核对参考解答", "primary") +
-    '<div id="solution"></div></div>';
+    '<div id="solution"></div></div><nav class="exercisePager actions" aria-label="练习导航">' +
+    action("prevEx", "← 上一题") + action("reviewBook", group < sections.length ? "查阅本节正文" : "查阅本章正文") +
+    action("nextEx", "下一题 →") + "</nav>";
+  const index = exercises.indexOf(e);
+  for (const [id, offset] of [["prevEx", -1], ["nextEx", 1]]) {
+    const target = exercises[index + offset];
+    const button = $(id);
+    button.disabled = !target;
+    if (target) {
+      if (target.group !== group) {
+        const section = target.group < sections.length ? "第 " + (target.group + 1) + " 节" : questionGroups[target.group];
+        button.textContent = (offset > 0 ? "进入" : "回到") + section + " · 第 " + target.num + " 题";
+      }
+      button.onclick = () => openSync(target.group, target.num);
+    }
+  }
+  $("reviewBook").onclick = readFromPractice;
+  $("learn").scrollIntoView({ block: "start" });
   $("exgroup").onchange = (evt) => openSync(Number(evt.target.value));
   $("syncView").querySelectorAll("[data-ex]").forEach((button) => {
     button.onclick = () => openSync(group, Number(button.dataset.ex));
@@ -702,12 +735,16 @@ document.addEventListener("click", (e) => {
 });
 function returnToLab() {
   studyMode("lab");
-  history.replaceState(null, "", "#" + lesson.id);
+  if (location.hash !== "#" + lesson.id) history.pushState(null, "", "#" + lesson.id);
   tab("learn");
 }
 $("labMode").onclick = returnToLab;
-$("bookMode").onclick = showBook;
-$("syncMode").onclick = () => openSync(exercise?.group ?? lesson.s, exercise?.num ?? 1);
+$("bookMode").onclick = () => $("syncView").hidden ? showBook() : readFromPractice();
+$("syncMode").onclick = () => {
+  const origin = history.state?.practiceOrigin;
+  if (origin) openSync(origin.group, origin.num);
+  else openSync(exercise?.group ?? lesson.s, exercise?.num);
+};
 
 async function route() {
   const hash = location.hash.slice(1);
@@ -719,7 +756,7 @@ async function route() {
   }
   const match = /^sync\/([1-7])(?:\/([1-9]\d*))?$/.exec(hash);
   if (match) {
-    if (!lesson) await openLesson(store.last || "slide");
+    if (!lesson) await openLesson(store.last || "slide", false);
     openSync(Number(match[1]) - 1, Number(match[2] || 1));
   } else {
     await openLesson(hash || store.last || "slide");
