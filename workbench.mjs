@@ -1,10 +1,13 @@
 import { groups } from './course.mjs';
 import {hasExtendedExperiment} from './curriculum/extended/index.mjs';
+import {requiredNames} from './curriculum/required-names.mjs';
+import {electiveNames} from './curriculum/elective-names.mjs';
 
 export const resources = [];
 
 // The statement remains in the course. Navigation uses the name students see in the textbook.
-const firstVolumeNames = {
+const pointNames = {
+  ...requiredNames, ...electiveNames,
   "B1-1-1":["质点","参考系"],
   "B1-1-2":["位移与路程","时间间隔与位置变化","位置—时间图像"],
   "B1-1-3":["平均速度与平均速率","瞬时速度"],"B1-1-4":["加速度"],
@@ -59,7 +62,7 @@ export function buildDirectory(catalog, forceLessons) {
         for (const unit of units) {
           const [domain,family] = families[section.id] || families[chapter.id] || ['其他专题',chapter.title];
           const branch = force ? groups[unit.g] : section.title;
-          const shortName = firstVolumeNames[section.id]?.[Number(unit.id.split("-K")[1])-1];
+          const shortName = pointNames[section.id]?.[Number(unit.id.split("-K")[1])-1];
           const point = {id:unit.id, title:shortName || unit.title, statement:unit.title, studio:force || (book.id==="B1" && section.mode==="studio") || hasExtendedExperiment(unit.id), book, chapter, section, domain, family, branch, force};
           points.set(point.id, point);
           section.points.push(point);

@@ -40,11 +40,12 @@ export async function mount(ctx) {
     const render=()=>{
       const pp=page?.page??data.pages[0].print,pdf=data.pages.find(p=>p.print===pp)?.pdf;
       target.innerHTML=`<article class="cu-article"><p class="cu-source">${esc(book.sourceTitle)} · ${esc(chapter.title)}</p><h2>${esc(section.title)}</h2><p class="cu-focus">当前知识点　${esc(atom.title)}</p><label class="cu-page-selector">教材页 <select data-pg>${pages.map(p=>`<option value="${p.page}" ${p.page===pp?'selected':''}>第 ${p.page} 页</option>`).join('')}</select></label><div class="cu-prose">${page?.adapted?'<p class="cu-adapt">教学情境改写</p>':''}${body(page)}</div>${(page?.figures??[]).map(f=>`<figure><img loading="lazy" src="${imageURL('figures',f.src)}" alt="${esc(f.caption)}"><figcaption>${esc(f.caption)}</figcaption></figure>`).join('')}${page?.adapted?'':showSource(book,pp,pdf)}
-      <nav class="cu-page-nav">${pages.indexOf(page)>0?'<button data-pg-delta="-1">上一页</button>':sectionNo>0?'<button data-section-delta="-1">上一部分</button>':''}${pages.indexOf(page)<pages.length-1?'<button data-pg-delta="1">下一页</button>':sectionNo<all.length-1?'<button data-section-delta="1">下一部分</button>':''}${onNavigate?'<button data-go="lesson">返回本知识点</button>':''}${onNavigate&&practiceReady?'<button data-go="practice">进入本节原题</button>':''}</nav></article>`;
+      <nav class="cu-page-nav">${pages.indexOf(page)>0?'<button data-pg-delta="-1">上一页</button>':sectionNo>0?'<button data-section-delta="-1">上一部分</button>':''}${pages.indexOf(page)<pages.length-1?'<button data-pg-delta="1">下一页</button>':sectionNo<all.length-1?'<button data-section-delta="1">下一部分</button>':''}${onNavigate?'<button data-go="lesson">返回本知识点</button>':''}${ctx.onReturnToExercise?'<button data-original-question>返回原题</button>':onNavigate&&practiceReady?'<button data-go="practice">进入本节原题</button>':''}</nav></article>`;
     };
     render();bindOriginal(target,signal);
     target.addEventListener('change',ev=>{if(ev.target.matches('[data-pg]')){page=pages.find(p=>p.page===Number(ev.target.value));remember();render();}},{signal});
     target.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;
+      if(b.hasAttribute('data-original-question')){remember();ctx.onReturnToExercise();return;}
       if(b.dataset.pgDelta){page=pages[pages.indexOf(page)+Number(b.dataset.pgDelta)];remember();render();}
       if(b.dataset.go){remember();next(section.id,b.dataset.go,atom.id);}
       if(b.dataset.sectionDelta){remember();const delta=Number(b.dataset.sectionDelta),other=all[sectionNo+delta];if(other){writeState?.('curriculum:reader-jump:'+other.id,{edge:delta>0?'first':'last'});next(other.id,'book',other.points[delta>0?0:other.points.length-1]?.id);}}},{signal});

@@ -10,21 +10,44 @@ const track = line(26,146,394,146,'rail')+line(26,152,394,152,'fine');
 const ruler = Array.from({length:37},(_,i)=>line(30+10*i,158,30+10*i,i%5===0?171:164,'fine')).join('');
 const arrow = (x,y,len)=> len===0?'':line(x,y,x+len,y,'arrow')+`<path class="tip" d="M${x+len} ${y}l${-Math.sign(len)*9} -5v10z"/>`;
 function bridgeTrain(q) {
-  const length=q*1.12,start=145,end=257;
-  function train(nose,dim) {
-    const tail=nose-length,bodyY=95;
-    if(length<4)return circ(nose,112,4,'tip');
-    const windows=Array.from({length:Math.floor(length/13)},(_,i)=>rect(tail+4+13*i,101,8,7,'window',1)).join('');
-    return `<g opacity="${dim}"><path d="M${tail} ${bodyY}h${Math.max(0,length-6)}l6 9v12H${tail}Z" fill="#587b92" stroke="#2b4f65" stroke-width="1.4"/>${windows}${circ(tail+Math.min(6,length/4),119,3,'wheel')}${circ(nose-Math.min(7,length/4),119,3,'wheel')}</g>`;
+  const length=q*1.12, start=145, end=257;
+  function train(nose,opacity) {
+    if(length<1)return circ(nose,115,3.5,'tip');
+    const tail=nose-length;
+    // Roof and cab taper within the measured length, including at the smallest settings.
+    const cab=Math.min(16,length*.4), rear=Math.min(5,length*.13);
+    const side=Math.max(0,length-cab-rear);
+    const carriages=Math.max(1,Math.round(length/30));
+    const windows=Array.from({length:Math.floor(side/6)},(_,i)=>
+      `<rect x="${tail+rear+6*i+1}" y="102" width="4.4" height="4.6" rx="1.2" fill="url(#coachGlass)"/>`).join('');
+    const joints=Array.from({length:carriages-1},(_,i)=>`<path d="M${tail+(i+1)*length/carriages} 99v14" stroke="#708994" stroke-width="1"/>`).join('');
+    const wheels=Array.from({length:carriages},(_,i)=>{
+      const x=tail+(i+.5)*length/carriages, span=Math.min(7,length/carriages*.27);
+      return `<path d="M${x-span} 116h${span*2}" stroke="#3c4c53" stroke-width="3.4"/><circle cx="${x-span}" cy="117.7" r="2.1" fill="#344852"/><circle cx="${x+span}" cy="117.7" r="2.1" fill="#344852"/>`;
+    }).join('');
+    return `<g opacity="${opacity}">${wheels}<path d="M${tail} 110q0-11 ${rear} -12h${side}q${cab*.36} 0 ${cab*.62} 5l${cab*.34} 6q${cab*.11} 4 ${-cab*.15} 5H${tail+rear}q-${rear} 0 -${rear} -4z" fill="url(#coachBody)" stroke="#526b77" stroke-width=".9"/><path d="M${tail+1} 110h${Math.max(1,length-4)}" stroke="#33728b" stroke-width="2"/>${windows}<path d="M${nose-cab} 100q${cab*.36} .2 ${cab*.56} 4.9h-${cab*.47}z" fill="url(#coachGlass)"/>${joints}</g>`;
   }
-  const girders=Array.from({length:4},(_,i)=>{const a=start+28*i;return `M${a} 134l14 16 14 -16`;}).join(' ');
-  return `<path d="M20 138H${start}v27H20zm${end-20} 0h145v27H${end}z" fill="#d4c5a7"/><path d="M${start} 158q17 -3 36 0t36 0t40 0v11H${start}z" fill="#d1e3e8"/>`+
-    line(21,124,400,124,'rail')+line(start,133,end,133,'metal')+line(start,151,end,151,'metal')+
-    `<path d="${girders}" class="cord" fill="none"/>`+
-    train(start,1)+train(end+length,.6)+label(start-7,77,'车头进桥','end')+label(end+3,77,'车尾出桥','start')+
-    line(start,57,end+length,57,'arrow')+circ(start,57,3,'tip')+circ(end+length,57,3,'tip')+
-    label((start+end+length)/2,44,'车头行程')+label((start+end)/2,184,'桥长 100 m')+
-    `<g data-train-tail>${circ(start-length,106,6,'tip')}${circ(start-length,106,13,'handle-ring')}</g>`;
+  const diagonals=Array.from({length:4},(_,i)=>`M${start+28*i} 143l14 -14 14 14`).join(' ');
+  const sleepers=Array.from({length:64},(_,i)=>`M${i*7} 122v2`).join(' ');
+  return `<defs>
+    <linearGradient id="bridgeAir" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#edf3f5"/><stop offset="1" stop-color="#faf7ed"/></linearGradient>
+    <linearGradient id="coachBody" x2="0" y2="1"><stop stop-color="#f9fbfb"/><stop offset=".45" stop-color="#d8e4e8"/><stop offset=".82" stop-color="#f1f3ed"/><stop offset="1" stop-color="#a9bec5"/></linearGradient>
+    <linearGradient id="coachGlass" x2=".75" y2="1"><stop stop-color="#92b4bd"/><stop offset="1" stop-color="#345566"/></linearGradient>
+    <linearGradient id="bridgeWater" x2="0" y2="1"><stop stop-color="#b6cacc"/><stop offset="1" stop-color="#dce8e3"/></linearGradient>
+    </defs><rect width="420" height="195" fill="url(#bridgeAir)"/>
+    <path d="M0 110q55 -14 91 -8t83 -2q50 -13 93 -2t94 2l59 -8v49H0Z" fill="#aebeb9" opacity=".32"/>
+    <path d="M0 132q55 -9 100 -3l44 -2v26l-26 20H0zm257 -5h163v46H281l-24 -21z" fill="#c4c4aa"/>
+    <path d="M116 170q43 -18 81 -14l66 -3 40 19v23H108z" fill="url(#bridgeWater)"/>
+    <path d="M138 127h8v28l-10 8zm119 0h8l4 36 -12 -9z" fill="#909d96"/>
+    <path d="M0 122h420v5H0z" fill="#8f9290"/><path d="${sleepers}" stroke="#4f6469" stroke-width="2.6"/>
+    <path d="M0 120.5h420" stroke="#586970" stroke-width="1.4"/>
+    <path d="M${start} 127h112v4H${start}zm0 15h112v3H${start}z" fill="#657c7c"/>
+    <path d="${diagonals}" fill="none" stroke="#688988" stroke-width="2.1"/>
+    <path d="M${start} 83v38m112 -38v38" stroke="#879b9d" stroke-width=".8" stroke-dasharray="3 3"/>`+
+    train(start,1)+train(end+length,.67)+label(start-4,78,'车头进桥','end')+label(end+3,78,'车尾出桥','start')+
+    line(start,52,end+length,52,'arrow')+circ(start,52,2.8,'tip')+circ(end+length,52,2.8,'tip')+
+    label((start+end+length)/2,39,'车头行程')+label((start+end)/2,181,'桥长 100 m')+
+    `<g data-train-tail>${circ(start-length,107,3.4,'tip')}${circ(start-length,107,9,'handle-ring')}</g>`;
 }
 function scene(id,e,q,r) {
   const x=40+280*r;

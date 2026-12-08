@@ -13,7 +13,11 @@ test('知识体系跨册聚合，概念始终指向同一个教材知识点',()=
   assert.equal(dir.points.get('B3-13-5-K1').family,'量子与原子');
   const indexed=[...dir.domains.values()].flatMap(area=>[...area.values()].flatMap(groups=>[...groups.values()].flat()));
   assert.equal(new Set(indexed).size,dir.points.size);
-  for(const p of indexed) assert.equal(dir.points.get(p.id),p);
+  for(const p of indexed) {
+    assert.equal(dir.points.get(p.id),p);
+    assert.ok(p.title.length<=20,p.id+' '+p.title);
+  }
+  assert.equal(dir.points.get('S3-1-1-K3').title,'布朗运动');
 });
 
 const books = [{id:'B1',title:'必修第一册',chapters:[

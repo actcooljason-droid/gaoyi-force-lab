@@ -53,3 +53,12 @@ test('历史选择题仍认首次独立作答，旧书面自评不能替代新�
   submitAssessment(records[topic.items[2].key]={},topic.items[2].question,String(topic.items[2].question[2]));
   assert.equal(pointProgress(key,{quiz:records}).mastered,true);
 });
+
+test('设备先看解析、另一设备后作答，重复查看不会把更早的提示曝光覆盖',()=>{
+  const prefix=['curriculum',key,'quiz',topic.items[0].key,'seen'];
+  const peek=(id,at)=>({id,at,writer:id,patches:[{p:prefix,v:true}]});
+  const correct=deviceEvent('B',2,topic.items);
+  checkMerged([peek('A',1),correct,peek('C',3)],false,true);
+  // Seeing a solution after an independent first answer keeps that first answer independent.
+  checkMerged([correct,peek('C',3)],true,false);
+});

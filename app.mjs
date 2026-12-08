@@ -114,7 +114,10 @@ function openUnit(point) {
 }
 function go(hash) {
   const next = "#" + hash;
-  if (location.hash !== next) history.pushState(null, "", next);
+  const previous = location.hash.slice(1);
+  const origin = /^(practice|review)\//.test(previous) ? previous : history.state?.textOrigin;
+  const state = /^(text|book)\//.test(hash) && origin ? {textOrigin:origin} : null;
+  if (location.hash !== next) history.pushState(state, "", next);
   return route();
 }
 function navigation() {
@@ -208,6 +211,7 @@ async function openGeneral(destination) {
     const state = store;
     const mounted = await mountCurriculum(host,{
       sectionId:point.section.id, pointId:point.id, displayTitle:point.title, view, verifyContainer:verify,
+      onReturnToExercise:view==="book" && history.state?.textOrigin ? ()=>go(history.state.textOrigin) : undefined,
       readState:key => structuredClone(state.curriculum?.[key]),
       writeState(key,value) {
         if (state !== store || stamp !== epoch) return;
@@ -221,7 +225,12 @@ async function openGeneral(destination) {
         const target = directory.points.get(targetPointId) || directory.points.get(sectionId) ||
           (point.section.id === sectionId ? point : directory.sections.get(sectionId)?.points[0]);
         if (!target) return;
-        if (target.force) return go(targetView === "book" ? "book/" + target.id : target.id);
+        if (target.force) {
+          if(targetView!=="book") return go(target.id);
+          const key="curriculum:reader-jump:"+sectionId, edge=store.curriculum?.[key]?.edge;
+          if(edge){delete store.curriculum[key];save();}
+          return go("book/" + (edge==="last" ? target.section.points.at(-1).id : target.id));
+        }
         if (targetView === "review") return go("review/" + target.chapter.id);
         if (targetView === "practice") return go("practice/" + target.section.id);
         return go((targetView === "book" ? "text/" : "unit/") + target.id);
@@ -254,6 +263,8 @@ async function openLesson(id, updateHash = true) {
   document.body.classList.remove("studio-focus");
   lesson =
     lessons.find((l) => l.id === id) || lessons.find((l) => l.id === "slide");
+  // A different lesson must never expose the previous article while its reader loads.
+  if (lesson.id !== renderedLessonId) $("bookView").replaceChildren();
   activeQuiz = 0;
   studyMode("lab");
   group = lesson.s;
@@ -644,7 +655,7 @@ function studyMode(mode) {
 }
 function navigateBook(id, practiceOrigin, labOrigin = history.state?.labOrigin) {
   const hash = "#book/" + id;
-  if (location.hash !== hash) history.pushState({ practiceOrigin, labOrigin }, "", hash);
+  if (location.hash !== hash) history.pushState({ practiceOrigin, labOrigin, textOrigin:history.state?.textOrigin }, "", hash);
   route();
 }
 function readFromPractice() {
@@ -661,10 +672,23 @@ async function showBook() {
   const stamp = epoch;
   const {renderBook} = await import("./reader.mjs");
   if (stamp !== epoch || location.hash !== hash) return;
+  const textOrigin=history.state?.textOrigin;
+  const current=directory.points.get(lesson.id), chapters=current.book.chapters, index=chapters.indexOf(current.chapter);
+  const edges={};
+  for(const step of [-1,1]){
+    const chapter=chapters[index+step];
+    if(!chapter)continue;
+    const section=step<0?chapter.sections.at(-1):chapter.sections[0];
+    const dest=step<0?section.points.at(-1):section.points[0];
+    edges[step]={title:section.title,open:()=>{
+      (store.curriculum??={})['curriculum:reader-jump:'+section.id]={edge:step<0?'last':'first'};
+      save();go('text/'+dest.id);
+    }};
+  }
   renderBook($("bookView"), lesson,
     id => navigateBook(id, origin, labOrigin),
-    () => origin ? openSync(origin.group, origin.num) : openSync(lesson.s),
-    origin ? "返回原题 · 第 " + origin.num + " 题" : "本节练习与应用 →", () => go(labOrigin));
+    () => textOrigin ? go(textOrigin) : origin ? openSync(origin.group, origin.num) : openSync(lesson.s),
+    textOrigin ? "返回原题" : origin ? "返回原题 · 第 " + origin.num + " 题" : "本节练习与应用 →", () => go(labOrigin),edges);
   studyMode("book");
   tab("learn");
   position();
@@ -812,6 +836,7 @@ function returnToLab() {
 $("labMode").onclick = () => general ? go("unit/" + general.id) : returnToLab();
 $("bookMode").onclick = () => general ? go("text/" + general.id) : $("syncView").hidden ? showBook() : readFromPractice();
 $("syncMode").onclick = () => {
+  if (history.state?.textOrigin) return go(history.state.textOrigin);
   if (general) return go("practice/" + general.section.id);
   const origin = history.state?.practiceOrigin;
   if (origin) openSync(origin.group, origin.num);

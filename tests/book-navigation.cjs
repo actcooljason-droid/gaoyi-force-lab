@@ -21,8 +21,8 @@ async function check(browser, width) {
         await page.waitForFunction(id => document.querySelector("#bookView select")?.value === id, part.id);
         assert.equal(new URL(page.url()).hash, "#book/" + part.id);
         assert.equal(await page.locator("#bookView h1").textContent(), part.title);
-        assert.equal(await previous.isDisabled(), i === 0);
-        assert.equal(await next.isDisabled(), i === parts.length - 1);
+        assert.equal(await previous.isEnabled(), true);
+        assert.equal(await next.isEnabled(), true);
         const target = parts[i + direction];
         if (target) {
           const button = direction === 1 ? next : previous;
@@ -31,6 +31,10 @@ async function check(browser, width) {
         }
       }
     }
+    await previous.click();
+    await page.waitForURL(/#text\/B1-2-4-K2$/);
+    await page.locator('[data-section-delta="1"]').click();
+    await page.waitForURL(/#book\/force$/);
     await page.getByRole("button", {name: "本节练习与应用 →"}).click();
     assert.ok(await page.locator("#prevEx").isDisabled());
     await page.locator("#nextEx").click();

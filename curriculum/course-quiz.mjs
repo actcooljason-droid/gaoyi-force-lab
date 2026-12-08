@@ -99,8 +99,8 @@ export function mountModelQuiz(host, topic, state, persist) {
       b.dataset.quizKey=q.key;return b;
     }
     nav.append(...round.entries.map(jump));
-    host.replaceChildren(el('p','即时验证','kicker'),el('h2',round.status.mastered?'已掌握':'验证理解'),
-      el('p','第 '+round.number+' 轮 · 已独立验证 '+round.status.verified+' / 3 项','cu-source'),card,nav);
+    const progress='已独立验证 '+round.status.verified+' / 3 项'+(round.status.mastered?' · 已掌握':'');
+    host.replaceChildren(el('h2','即时验证'),el('p','第 '+round.number+' 轮 · '+progress,'cu-source'),card,nav);
     if(round.nextRound)host.append(button('开始下一轮复测',()=>{
       startNextRound(records,topic);delete state.quizCursor;persist();draw();
     }));

@@ -25,7 +25,7 @@ mountAccountPanel(document.getElementById("account"),controller);await controlle
       if(pathname==="/") return route.fulfill({contentType:"text/html",body:html});
       if(pathname==="/account/config.mjs" && enabled) return route.fulfill({contentType:"text/javascript",body:
         'export const supabaseUrl="https://account.test"; export const supabaseKey="test-public";'});
-      if(!/^\/account\/[a-z]+\.mjs$/.test(pathname)) return route.fulfill({status:404,body:""});
+      if(!/^\/(?:account|assessment|curriculum)\/(?:[a-z0-9-]+\/)*[a-z0-9-]+\.mjs$/.test(pathname)) return route.fulfill({status:404,body:""});
       await route.fulfill({contentType:"text/javascript",body:await readFile(path.join(__dirname,"..",pathname),"utf8")});
     });
     await context.route(backend+"/**",async route=>{

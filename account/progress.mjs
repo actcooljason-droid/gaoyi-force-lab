@@ -34,13 +34,23 @@ export function changes(before, after, snapshot) {
 function compare(a, b) {
   return a.at - b.at || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 }
+const isQuizField = (path,field) => path.at(-1)===field &&
+  ((path.length===3 && path[0]==="quiz") ||
+   (path.length===5 && path[0]==="curriculum" && path[2]==="quiz"));
 export function apply(snapshot, event) {
   for (const patch of event.patches) {
     if (!Array.isArray(patch.p) || !patch.p.length || !patch.p.every(k => typeof k === "string" && safe(k))) continue;
     const key = JSON.stringify(patch.p);
     const cell = { id: event.id, at: event.at, writer: event.writer, ...("v" in patch ? { v: patch.v } : { del: true }) };
     const current = snapshot.fields[key];
-    if (keepsVersions(patch.p)) {
+    if (isQuizField(patch.p,"seen")) {
+      // Keep the earliest actual exposure even if a later device also opens the
+      // explanation. The visible field itself still follows normal write ordering.
+      const previous=current?.firstExposure ?? (current?.v===true ? current : null);
+      const first=cell.v===true && (!previous || compare(cell,previous)<0) ? cell : previous;
+      const latest=!current || compare(cell,current)>0 ? cell : current;
+      snapshot.fields[key]=first ? {...latest,firstExposure:{at:first.at,id:first.id}} : latest;
+    } else if (keepsVersions(patch.p)) {
       const branch = snapshot.drafts[key] ??= { heads: {}, retired: {} };
       for (const [writer, time] of Object.entries(patch.parents || {})) {
         if (!safe(writer)) continue;
@@ -72,7 +82,13 @@ export function materialize(snapshot) {
       if (!object(target[name])) target[name] = {};
       target = target[name];
     }
-    target[path.at(-1)] = copy(cell.v);
+    const value=copy(cell.v);
+    if(isQuizField(path,"first") && value?.afterHint===false) {
+      const seen=snapshot.fields[JSON.stringify([...path.slice(0,-1),"seen"])];
+      const exposure=seen?.firstExposure ?? (seen?.v===true ? seen : null);
+      if(exposure && compare(exposure,cell)<0) value.afterHint=true;
+    }
+    target[path.at(-1)] = value;
   }
   return reconcileCourseProgress(state);
 }
