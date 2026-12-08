@@ -5,10 +5,7 @@ const base = process.env.COURSE_URL || "http://127.0.0.1:4287/";
 
 
 async function selectLesson(page, lesson) {
-  const button = page.locator('[data-leaf="' + lesson.id + '"]');
-  const group = button.locator("..");
-  if (!(await button.isVisible())) await group.locator("summary").click();
-  await button.click();
+  await page.goto(base.split("#")[0] + "#" + lesson.id);
   await page.waitForFunction(
     (title) => document.querySelector("#verify h2")?.textContent === title,
     lesson.title,
@@ -29,76 +26,112 @@ async function quizRecord(page, key) {
   );
 }
 
-async function checkQuizzes(page, lessons) {
+function rightAnswer(question) {
+  return Array.isArray(question[1]) ? String(question[2]) : question[2] + " " + question[1];
+}
+
+async function checkQuizzes(page, topics) {
   const expected = new Map();
-  for (const lesson of lessons) {
-    await selectLesson(page, lesson);
+  for (const [completed, topic] of topics.entries()) {
+    await selectLesson(page, topic);
     await page.locator("#goQuiz").click();
-    assert.equal(
-      await page.locator("[data-q]").count(),
-      lesson.questions.length,
-    );
-    for (const [
-      i,
-      [prompt, options, answer, explanation, source],
-    ] of lesson.questions.entries()) {
-      const oldKey = lesson.id + "/" + i;
-      const key = ["gravity/0", "contact/0", "static/1", "split/0", "zero/1"].includes(oldKey)
-        ? oldKey + "/v2" : oldKey;
+    assert.equal(await page.locator("#work [data-q]").count(), 3);
+    const progress = () => page.locator("#progress").innerText();
+    const current = "第三章已验证 " + completed + " / 24 个知识点";
+    assert.equal(await progress(), current);
+    for (const [i,item] of topic.items.entries()) {
+      const [prompt, options, correct, explanation, source] = item.question;
       await page.locator('[data-q="' + i + '"]').click();
-      assert.equal(await page.locator("#work h3").innerText(), prompt, key);
-      assert.equal(await page.locator("#work .tag").innerText(), source, key);
+      assert.equal(await page.locator("#work h3").innerText(), prompt, item.key);
+      assert.equal(await page.locator("#work .tag").innerText(), source, item.key);
       const choices = Array.isArray(options);
-      const wrong = choices
-        ? String((answer + 1) % options.length)
-        : String(answer + 1000);
-      const right = choices ? String(answer) : answer + " " + options;
-
-      await enterAnswer(page, choices, wrong);
-      assert.equal(
-        await page.locator("#feedback strong").innerText(),
-        "需要订正",
-        key,
-      );
-      const firstTry = await quizRecord(page, key);
-      assert.deepEqual(
-        firstTry.first,
-        { value: wrong, correct: false, afterHint: false },
-        key,
-      );
-      assert.equal(firstTry.correct, false, key);
-
-      await enterAnswer(page, choices, right);
-      assert.equal(
-        await page.locator("#feedback strong").innerText(),
-        "回答正确",
-        key,
-      );
+      const wrong = String(choices ? (correct + 1) % options.length : correct + 1000);
+      if (i === 1) {
+        await page.locator("#peek").click();
+        assert.equal(await page.locator("#feedback strong").innerText(), "已看解析");
+      } else {
+        await enterAnswer(page,choices,wrong);
+        assert.equal(await page.locator("#feedback strong").innerText(), "需要订正");
+      }
+      const right = rightAnswer(item.question);
+      await enterAnswer(page,choices,right);
+      const updated = await quizRecord(page,item.key);
+      assert.deepEqual(updated.first, { value:i === 1 ? right : wrong, correct:i === 1, afterHint:i === 1 });
+      assert.equal(updated.correct,true);
+      assert.equal(updated.draft,right);
       const feedback = await page.locator("#feedback").innerText();
-      assert.ok(feedback.includes(choices ? options[answer] : right), key);
-      assert.ok(feedback.includes(explanation), key);
-      const corrected = await quizRecord(page, key);
-      assert.deepEqual(corrected.first, firstTry.first, key);
-      assert.equal(corrected.draft, right, key);
-      assert.equal(corrected.correct, true, key);
-      expected.set(key, corrected);
+      assert.ok(feedback.includes(choices ? options[correct] : right), item.key);
+      assert.ok(feedback.includes(explanation) && feedback.includes("订正"), item.key);
+      expected.set(item.key, updated);
     }
+    assert.equal(await progress(),current);
+    assert.equal(await page.locator("#work [data-q]").count(),5);
+    async function answerVariant(buttonIndex, coreIndex, variantIndex, peek = false) {
+      const core = topic.items[coreIndex], question = core.variants[variantIndex];
+      await page.locator('[data-q="' + buttonIndex + '"]').click();
+      assert.equal(await page.locator("#work h3").innerText(),question[0]);
+      if (peek) await page.locator("#peek").click();
+      await enterAnswer(page,Array.isArray(question[1]),rightAnswer(question));
+      const key = core.key + "/variant/" + (variantIndex + 1);
+      const record = await quizRecord(page,key);
+      assert.equal(record.first.afterHint,peek);
+      expected.set(key,record);
+    }
+    await answerVariant(3,0,0,completed === 0);
+    await answerVariant(4,1,0);
+    assert.equal(await progress(),current);
+    await page.locator("#nextAssessmentRound").click();
+    assert.equal(await page.locator("#work h3").innerText(),topic.items[2].variants[0][0]);
+    if (!completed) {
+      await page.reload();
+      await page.locator("#work h3").waitFor();
+      assert.equal(await page.locator("#work h3").innerText(),topic.items[2].variants[0][0]);
+      assert.match(await page.locator("#work").innerText(), /第 2 轮/);
+    }
+    await answerVariant(5,2,0);
+    if (!completed) {
+      assert.equal(await progress(),current);
+      await answerVariant(6,0,1);
+    }
+    assert.equal(await progress(),"第三章已验证 " + (completed+1) + " / 24 个知识点");
+    assert.equal(await page.locator('[data-leaf="' + topic.id + '"] .learned').count(),1);
   }
-  assert.equal(expected.size, 49);
-  assert.match(await page.locator("#progress").innerText(), /24\s*\/\s*24/);
-
   await page.reload();
-  await page.locator(".studio-stage").waitFor();
+  await page.locator("#work h3").waitFor();
   assert.match(await page.locator("#progress").innerText(), /24\s*\/\s*24/);
-  const saved = await page.evaluate(
-    () => JSON.parse(localStorage.getItem("force-course-v1")).quiz,
-  );
-  for (const [key, record] of expected)
-    assert.deepEqual(saved[key], record, key);
-  assert.equal(await page.locator("#feedback strong").innerText(), "回答正确");
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("force-course-v1")).quiz);
+  for (const [key,value] of expected) assert.deepEqual(saved[key],value,key);
   return expected.size;
 }
 
+async function checkLegacyRecords(browser) {
+  const context = await browser.newContext();
+  try {
+    await context.addInitScript(() => {
+      if (localStorage.getItem("force-course-v1")) return;
+      localStorage.setItem("force-course-v1",JSON.stringify({quiz:{
+        "gravity/0":{first:{value:"0",correct:true,afterHint:false},correct:true},
+        "gravity/0/v2":{seen:true,correct:true},
+        "gravity/1":{first:{value:"2.45",correct:true,afterHint:false},correct:true}
+      }}));
+    });
+    const page = await context.newPage();
+    await page.goto(base + "#gravity");
+    await page.locator("#work h3").waitFor();
+    assert.match(await page.locator("#work").innerText(),/已独立验证 1 \/ 3 项/);
+    await page.locator("#goQuiz").click();
+    await enterAnswer(page,true,"0");
+    const ambiguous = await quizRecord(page,"gravity/0/v2");
+    assert.equal(ambiguous.first.afterHint,true);
+    assert.equal((await quizRecord(page,"gravity/0")).first.afterHint,false);
+    await page.reload();
+    await page.locator("#work h3").waitFor();
+    assert.match(await page.locator("#work").innerText(),/已独立验证 1 \/ 3 项/);
+    assert.match(await page.locator("#progress").innerText(),/0 \/ 24/);
+  } finally {
+    await context.close();
+  }
+}
 async function checkTextbookExercises(page, exercises) {
   const { prompts, figures } = await import("../question-text.mjs");
   let rendered = 0;
@@ -137,7 +170,7 @@ async function checkTextbookExercises(page, exercises) {
   return rendered;
 }
 async function main() {
-  const { lessons } = await import("../course.mjs");
+  const { assessmentTopics } = await import("../assessment/chapter3.mjs");
   const { exercises } = await import("../exercises.mjs");
   const browser = await chromium.launch({
     channel: process.env.COURSE_CHANNEL || "chrome",
@@ -153,16 +186,17 @@ async function main() {
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(base.split("#")[0] + "#slide");
     await page.locator(".studio-stage").waitFor();
-    const quizCount = await checkQuizzes(page, lessons);
+    await checkLegacyRecords(browser);
+    const quizCount = await checkQuizzes(page, assessmentTopics);
     console.log(
       "已复核 " + quizCount + " 道即时验证题，正在核对教材答题入口。",
     );
-    const cropCount = await checkTextbookExercises(page, exercises, lessons);
+    const cropCount = await checkTextbookExercises(page, exercises);
     assert.deepEqual(errors, []);
     console.log(
       "PASS " +
         quizCount +
-        " 道验证题首次错误、订正与持久化；40 道教材题答案、评分要点与章节入口。",
+        " 项核心题与变式作答、两轮复测及持久化；40 道教材题答案、评分要点与章节入口。",
     );
     console.log("PASS 教材同步共 " + cropCount + " 幅教材配图，全部在线加载。");
   } finally {

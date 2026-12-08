@@ -1,3 +1,4 @@
+import {slideRig, drawInstruments} from "./traction.mjs";
 export const range = (key, name, min, max, step, value, unit = "") => ({
   key,
   name,
@@ -47,7 +48,7 @@ export function slideState(v, t) {
   }
   return { speed, pos, b, normal: n, f, pull };
 }
-export function pen(canvas) {
+export function pen(canvas, bench = false) {
   const W = 500,
     H = 232.5;
   const pixels = Math.max(1, Math.round((canvas.clientWidth || W) * (globalThis.devicePixelRatio || 1)));
@@ -55,11 +56,21 @@ export function pen(canvas) {
   canvas.height = Math.max(1, Math.round(pixels * H / W));
   const ctx = canvas.getContext("2d");
   ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
-  ctx.fillStyle = "#eff5fd";
-  ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = "#c5d6ec";
-  for (let x = 12; x < W; x += 15)
-    for (let y = 12; y < H; y += 15) ctx.fillRect(x, y, 1, 1);
+  if (bench) {
+    const wood = ctx.createLinearGradient(0,0,W,H);
+    wood.addColorStop(0,"#e8dfcd"); wood.addColorStop(.6,"#d8cbb4"); wood.addColorStop(1,"#d0c3ac");
+    ctx.fillStyle = wood; ctx.fillRect(0,0,W,H);
+    ctx.lineWidth = .55;
+    for (let y = 3; y < H; y += 5.7) {
+      ctx.strokeStyle = "rgba(108,85,51,.09)";
+      ctx.beginPath(); ctx.moveTo(0,y); ctx.bezierCurveTo(140,y-3,360,y+5,500,y+2); ctx.stroke();
+    }
+  } else {
+    ctx.fillStyle = "#f1f6f5"; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#b9cdca";
+    for (let x = 12; x < W; x += 15)
+      for (let y = 12; y < H; y += 15) ctx.fillRect(x, y, 1, 1);
+  }
   function line(x, y, X, Y, color = "#355271", width = 2) {
     ctx.beginPath();
     ctx.moveTo(x, y);
@@ -107,11 +118,11 @@ export function pen(canvas) {
   }
   return { ctx, line, box, label, arrow, dot };
 }
-export function drawSlide(p, v, time, reveal) {
+export function drawSlide(p, v, time, reveal, held) {
   const state = slideState(v, time);
   const viewSpeed = v.frame ? state.b : 0;
   const scale = v.mode >= 2 ? 12 : 25;
-  const x = 160 + (state.pos - viewSpeed * time) * scale;
+  const x = v.mode >= 2 ? slideRig(v,time).blockX : 160 + (state.pos - viewSpeed * time) * scale;
   const boardShift = (state.b - viewSpeed) * time * scale;
   p.label(18, 25, v.frame ? "随木板观察" : "相对地面观察");
   p.label(386, 25, time.toFixed(2) + " s", "#485e7a", 12);
@@ -143,33 +154,9 @@ export function drawSlide(p, v, time, reveal) {
     p.line(x - 29, 121 + grain * 10, x - 15, 120 + grain * 10, "#bc8a54", 1);
   p.label(x - 19, 143, "木块", "#443321");
   p.label(26, 207, "水平木板", "#425c78");
-  p.arrow(x, 90, (state.speed - viewSpeed) * 19, 0, "#1762aa", "v");
+  p.arrow(x, v.mode >= 2 ? 58 : 90, (state.speed - viewSpeed) * 19, 0, "#1762aa", "v");
   if (state.b && !v.frame) p.arrow(135, 201, 42, 0, "#1762aa", "板速");
-  if (v.mode >= 2) {
-    const anchor = x + 40,
-      meterX = anchor + 17;
-    p.line(anchor, 135, meterX, 135, "#394f46");
-    p.box(meterX, 125, 58, 20, "#f9f7df");
-    p.line(meterX, 145, meterX + 58, 145);
-    for (let k = 0; k < 10; k++)
-      p.line(
-        meterX + k * 6,
-        144,
-        meterX + k * 6,
-        140 - (k % 2) * 3,
-        "#748478",
-        1,
-      );
-    p.line(
-      meterX + (state.pull / 30) * 55,
-      125,
-      meterX + (state.pull / 30) * 55,
-      144,
-      "#ba4d35",
-      2,
-    );
-    p.label(meterX, 118, state.pull.toFixed(1) + " N", "#315d56", 11);
-  }
+  if (v.mode >= 2) drawInstruments(p,v,time,state,held);
   const force = (v.target ? -1 : 1) * state.f;
   if (reveal) {
     p.arrow(

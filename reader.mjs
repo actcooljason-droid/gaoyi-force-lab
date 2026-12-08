@@ -56,7 +56,7 @@ function blockElement(block) {
   return figure;
 }
 
-export function renderBook(container, lesson, selectTopic, openExercises, practiceLabel) {
+export function renderBook(container, lesson, selectTopic, openExercises, practiceLabel, returnToExperiment) {
   const article = articles[lesson.id];
   const source = node("p", "人教版 · 物理必修第一册　/　第 " + article.pages + " 页");
   source.className = "kicker";
@@ -97,5 +97,13 @@ export function renderBook(container, lesson, selectTopic, openExercises, practi
     }
     pager.append(button);
   }
-  container.replaceChildren(source, node("h1", lesson.title), picker, paper, pager, practice);
+  const footer=node("div");
+  footer.className="actions";
+  footer.append(practice);
+  if (returnToExperiment) {
+    const back=node("button","返回实验");
+    back.onclick=returnToExperiment;
+    footer.append(back);
+  }
+  container.replaceChildren(source, node("h1", lesson.title), picker, paper, pager, footer);
 }

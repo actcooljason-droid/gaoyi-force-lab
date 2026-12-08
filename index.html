@@ -1,23 +1,35 @@
 <!doctype html>
 <html lang="zh-CN">
-  <meta charset="UTF-8" /><meta
-    name="viewport"
-    content="width=device-width, initial-scale=1"
-  /><meta name="theme-color" content="#f4f7fb" /><title>
-    力学实验室 · 相互作用——力</title
-  ><link rel="stylesheet" href="./style.css" /><link rel="stylesheet" href="./studio/studio.css" />
-  <header>
-    <span class="logo" aria-hidden="true"><i></i></span><strong>力学实验室</strong
-    ><span class="breadcrumb">高中物理　/　必修第一册</span
-    ><span id="progress"></span>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f7fb">
+  <title>高中物理学习工作台</title>
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./studio/studio.css">
+  <link rel="stylesheet" href="./workbench.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="identity" href="./" aria-label="高中物理学习工作台，继续学习"><span class="logo" aria-hidden="true"><i></i></span><strong>物理工作台</strong></a>
+    <nav class="module-nav" aria-label="工作台模块">
+      <button id="modules-toggle" aria-expanded="false" aria-controls="module-items"><span class="module-label">模块</span> <span aria-hidden="true">⌄</span></button>
+      <div id="module-items">
+        <button type="button" aria-current="page" data-module="learn">知识学习</button>
+        <button type="button" disabled title="后续开放">专项训练</button>
+        <button type="button" disabled title="后续开放">整卷训练</button>
+        <button type="button" disabled title="后续开放">错题记录</button>
+      </div>
+    </nav>
+    <span id="progress"></span><div id="account-panel"></div>
   </header>
   <nav class="mobile" aria-label="课程栏目">
-    <button data-tab="tree">知识</button><button data-tab="learn">学习</button
-    ><button data-tab="verify">验证</button>
+    <button data-tab="tree">知识</button><button data-tab="learn">学习</button><button data-tab="verify">验证</button>
   </nav>
   <main data-tab="learn">
-    <aside id="tree"></aside>
+    <aside id="tree" aria-label="学习导航"></aside>
     <article id="learn">
+      <p class="course-path" id="course-path"></p>
       <nav class="studyModes" aria-label="学习方式">
         <button id="labMode">互动实验</button><button id="bookMode">教材正文</button><button id="syncMode">同步练习</button>
       </nav>
@@ -25,7 +37,8 @@
       <section id="bookView" hidden></section>
       <section id="syncView" hidden></section>
     </article>
-    <aside id="verify"></aside>
+    <aside id="verify" aria-label="即时验证"></aside>
   </main>
   <script type="module" src="./app.mjs"></script>
+</body>
 </html>

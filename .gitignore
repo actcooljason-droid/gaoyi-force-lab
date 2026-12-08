@@ -3,3 +3,5 @@ node_modules/
 *.pdf
 *.docx
 test-results/
+__pycache__/
+*.pyc
