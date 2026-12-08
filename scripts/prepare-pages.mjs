@@ -24,6 +24,10 @@ for (const name of await readdir(root)) {
   if (name==='index.html' || name.endsWith('.mjs') || name.endsWith('.css')) await cp(join(root,name),join(output,name));
 }
 await Promise.all(sources.map(copyWebDirectory));
+// Keep previously shared course bookmarks and asset URLs working on the original Pages site.
+if (process.env.GITHUB_REPOSITORY?.toLowerCase() === 'actcooljason-droid/gaoyi-force-lab') {
+  await cp(join(root,'scripts/legacy-entry.html'),join(output,'index.html'));
+}
 execFileSync(process.execPath,[join(root,'account/configure.mjs'),join(output,'account/config.mjs')]);
 const revision=execFileSync('git',['-C',root,'rev-parse','HEAD'],{encoding:'utf8'}).trim();
 await writeFile(join(output,'release.json'),JSON.stringify({revision})+'\n');
